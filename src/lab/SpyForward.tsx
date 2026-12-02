@@ -2,64 +2,18 @@ import { useEffect, useState } from 'react'
 import { money, signedMoney, pct, diff, names, type Text } from './spyDaily'
 import './spy-forward.css'
 
-const ledger = 'https://raw.githubusercontent.com/Chencharl/Trade_bo/forward-data/ledger.json'
-const repo = 'https://github.com/Chencharl/Trade_bo'
-const keys = ['model', 'trend', 'market'] as const
-type Key = (typeof keys)[number]
-type Timestamp = { date: string; marketAt: string; recordedAt: string; run: string | null }
-type Signal = { targets: Record<Key, number>; probability: number }
-type Event = Timestamp &
-  ({ phase: 'close'; signal: Signal | null; nextOpenAt: string } | { phase: 'open' })
-type Close = Extract<Event, { phase: 'close' }>
-type Fill = Timestamp & {
-  rule: Key
-  side: 'buy' | 'sell' | 'reinvest'
-  commission: number
-  slippage: number
-  fillPrice: number
-  shares: number
-  notional: number
-}
-type Account = { ending: number; net: number; fees: number; target: number }
-type Episode = {
-  exit: string
-  reentry: string | null
-  through: string
-  days: number
-  avoided: number
-  missed: number
-  windows: Record<Key, { net: number; commission: number; slippage: number }>
-}
-export type ForwardReport = {
-  protocol: {
-    version: string
-    firstSignal: string
-    firstOpen: string
-    reviewThrough: string
-    capital: number
-    feeBp: number
-    slipBp: number
-    modelHash: string
-  }
-  activation: null | { recordedAt: string; run: string | null }
-  events: Event[]
-  nextObservation: string
-  accounts: Record<Key, Account>
-  fills: Fill[]
-  episodes: Episode[]
-}
-const et = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'America/New_York',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-})
-const time = (iso: string) => et.format(new Date(iso)) + ' ET'
-const position = (v: number, t: Text) => (v ? 'SPY' : t('Cash', '现金'))
+import {
+  ledger,
+  repo,
+  keys,
+  time,
+  position,
+  loadForwardLedger,
+  type ForwardReport,
+  type Close,
+  type Episode,
+} from './forwardLedger'
+import ForwardOpening from './ForwardOpening'
 function Pager({
   page,
   setPage,
@@ -169,14 +123,39 @@ function Episodes({ list, t }: { list: Episode[]; t: Text }) {
 }
 function Journal({ r, t }: { r: ForwardReport; t: Text }) {
   const [signalPage, setSignalPage] = useState(0),
-    [fillPage, setFillPage] = useState(0)
+    [fillPage, setFillPage] = useState(0),
+    [onlyMissed, setOnlyMissed] = useState(false)
   const signals = r.events.filter((e): e is Close => e.phase === 'close').reverse()
+  const missed = signals.filter((e) => e.signal === null)
+  const visibleSignals = onlyMissed ? missed : signals
   const opens = new Set(r.events.filter((e) => e.phase === 'open').map((e) => e.marketAt))
   const fills = r.fills.slice().reverse()
   return (
     <>
       <section className="fw-section">
-        <h2>{t('Signals recorded after the close', '收盘信号记录')}</h2>
+        <div className="fw-heading">
+          <h2>{t('Signals recorded after the close', '收盘信号记录')}</h2>
+          <span>
+            {signals.length - missed.length} / {signals.length} {t('on time', '按时记录')}
+            {missed.length > 0 && (
+              <>
+                {' '}
+                ·{' '}
+                <button
+                  type="button"
+                  className="fw-filter"
+                  aria-pressed={onlyMissed}
+                  onClick={() => {
+                    setOnlyMissed(!onlyMissed)
+                    setSignalPage(0)
+                  }}
+                >
+                  {t('Missed', '漏记')} ({missed.length})
+                </button>
+              </>
+            )}
+          </span>
+        </div>
         {signals.length ? (
           <>
             <div className="fw-scroll">
@@ -195,7 +174,7 @@ function Journal({ r, t }: { r: ForwardReport; t: Text }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {signals.slice(signalPage * 10, signalPage * 10 + 10).map((e) => (
+                  {visibleSignals.slice(signalPage * 10, signalPage * 10 + 10).map((e) => (
                     <tr key={e.date}>
                       <th>{time(e.marketAt)}</th>
                       <td data-label={t('Recorded', '实际记录')}>
@@ -228,7 +207,7 @@ function Journal({ r, t }: { r: ForwardReport; t: Text }) {
                 </tbody>
               </table>
             </div>
-            <Pager page={signalPage} setPage={setSignalPage} count={signals.length} t={t} />
+            <Pager page={signalPage} setPage={setSignalPage} count={visibleSignals.length} t={t} />
           </>
         ) : (
           <p className="fw-empty">
@@ -303,7 +282,7 @@ function Results({ r, t }: { r: ForwardReport; t: Text }) {
   const closes = r.events.filter((e): e is Close => e.phase === 'close'),
     latest = r.events.at(-1)
   const active = r.events.some((e) => e.phase === 'open' && e.date >= r.protocol.firstOpen)
-  const late = Date.now() > Date.parse(r.nextObservation) + 90 * 60000
+  const late = Date.now() >= Date.parse(r.nextObservation) + 30 * 60000
   return (
     <>
       <section className="spy-intro">
@@ -321,37 +300,49 @@ function Results({ r, t }: { r: ForwardReport; t: Text }) {
                 '三个账户均从现金起步。首条信号计划在 2026 年 11 月 30 日收盘后记录。',
               )}
         </p>
+        {latest && (
+          <small className="fw-next">
+            {latest.phase === 'open'
+              ? t('Next close check eligible', '下次最早核验收盘')
+              : t('Next opening check eligible', '下次最早核验开盘')}{' '}
+            · {time(r.nextObservation)}
+          </small>
+        )}
       </section>
       {late && (
         <p className="fw-delay" role="status">
           {t(
-            'The next observation is overdue. Showing the last published ledger.',
-            '下一条观察尚未按时到达。当前显示最近一次公开账本。',
+            'The expected receipt is more than 30 minutes overdue in this view.',
+            '页面所见账本已超过预计采集时间 30 分钟。',
           )}{' '}
           <a href={repo + '/actions/workflows/spy-forward.yml'}>
             {t('Check updater', '查看更新任务')}
           </a>
         </p>
       )}
-      <div className="fw-status">
-        <div>
-          <span>{t('First signal date', '首个信号日')}</span>
-          <strong>{r.protocol.firstSignal}</strong>
+      {closes.length > 0 ? (
+        <ForwardOpening r={r} t={t} />
+      ) : (
+        <div className="fw-status">
+          <div>
+            <span>{t('First signal date', '首个信号日')}</span>
+            <strong>{r.protocol.firstSignal}</strong>
+          </div>
+          <div>
+            <span>{t('First eligible fill', '最早模拟成交日')}</span>
+            <strong>{r.protocol.firstOpen}</strong>
+          </div>
+          <div>
+            <span>{t('Recorded signals / missed', '已记录信号 / 漏记')}</span>
+            <strong>
+              {closes.filter((e) => e.signal).length} / {closes.filter((e) => !e.signal).length}
+            </strong>
+          </div>
         </div>
-        <div>
-          <span>{t('First eligible fill', '最早模拟成交日')}</span>
-          <strong>{r.protocol.firstOpen}</strong>
-        </div>
-        <div>
-          <span>{t('Recorded signals / missed', '已记录信号 / 漏记')}</span>
-          <strong>
-            {closes.filter((e) => e.signal).length} / {closes.filter((e) => !e.signal).length}
-          </strong>
-        </div>
-      </div>
+      )}
       <section className="fw-section">
         <div className="fw-heading">
-          <h2>{t('Net account balances', '扣费后账户余额')}</h2>
+          <h2>{t('Latest net balances', '最新扣费后余额')}</h2>
           <span>
             {t('Commission 1 bp + slippage 2 bp per side', '单边手续费 1 bp + 滑点 2 bp')}
           </span>
@@ -369,7 +360,7 @@ function Results({ r, t }: { r: ForwardReport; t: Text }) {
           ))}
         </div>
         <div className="fw-gaps">
-          {t('Model lead after costs', '模型扣费后领先金额')} ·{' '}
+          {t('Model difference after costs', '模型扣费后差额')} ·{' '}
           {t('vs. trend filter', '对比趋势过滤')}{' '}
           <b>{active ? signedMoney(r.accounts.model.ending - r.accounts.trend.ending) : '—'}</b> ·{' '}
           {t('vs. holding SPY', '对比持有 SPY')}{' '}
@@ -398,6 +389,9 @@ function Results({ r, t }: { r: ForwardReport; t: Text }) {
         </a>
         <a href={ledger}>{t('Full ledger', '完整账本')}</a>
         <a href={repo + '/commits/forward-data/'}>{t('Publication history', '发布历史')}</a>
+        <a href={repo + '/issues?q=is%3Aissue+SPY+collection'}>
+          {t('Collection alerts', '采集提醒')}
+        </a>
         <a href={repo + '/actions/workflows/spy-forward.yml'}>
           {t('Scheduled updates', '定时更新')}
         </a>
@@ -416,23 +410,11 @@ export default function SpyForward({ t }: { t: Text }) {
       if (loading) return
       loading = true
       try {
-        const res = await fetch(ledger + '?v=' + Math.floor(Date.now() / 60000), {
-          signal: c.signal,
-          cache: 'no-store',
-        })
-        if (!res.ok) throw Error()
-        const r: ForwardReport = await res.json()
-        if (
-          r.protocol?.version !== 'spy-forward-1' ||
-          r.protocol.modelHash !==
-            '782089554c0bc852fe2727b6e3ca17b006684456633df2f772cac27ce5f0d2ca' ||
-          !Array.isArray(r.events) ||
-          !r.accounts?.market ||
-          !r.nextObservation
-        )
-          throw Error()
+        const r = await loadForwardLedger(c.signal)
         if (!c.signal.aborted) {
-          setData(r)
+          setData((previous) =>
+            previous && previous.events.length > r.events.length ? previous : r,
+          )
           setError(false)
         }
       } catch {
@@ -442,9 +424,14 @@ export default function SpyForward({ t }: { t: Text }) {
       }
     }
     void load()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     const timer = window.setInterval(load, 300000)
     return () => {
       c.abort()
+      document.removeEventListener('visibilitychange', onVisible)
       window.clearInterval(timer)
     }
   }, [attempt])

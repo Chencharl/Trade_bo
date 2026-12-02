@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import type { ForwardReport } from '../../src/lab/SpyForward'
+import type { ForwardReport } from '../../src/lab/forwardLedger'
 const initial: ForwardReport = JSON.parse(
   readFileSync('public/research/spy-forward-start.json', 'utf8'),
 )
@@ -10,6 +10,10 @@ const feed = '**/forward-data/ledger.json*'
 test('the forward test opens from Strategy Lab, reports an unavailable ledger and retries', async ({
   page,
 }) => {
+  await page.route(
+    'https://api.github.com/repos/Chencharl/Trade_bo/git/ref/heads/forward-data*',
+    (route) => route.fulfill({ status: 503, body: '' }),
+  )
   let fail = true
   await page.route(feed, (route) =>
     fail ? route.fulfill({ status: 503, body: '' }) : route.fulfill({ json: initial }),
@@ -31,9 +35,14 @@ test('the forward test opens from Strategy Lab, reports an unavailable ledger an
 test('record times, missed signals, fills and each cash window remain legible on a phone', async ({
   page,
 }) => {
+  await page.route(
+    'https://api.github.com/repos/Chencharl/Trade_bo/git/ref/heads/forward-data*',
+    (route) => route.fulfill({ status: 503, body: '' }),
+  )
   const r = structuredClone(initial)
   const header = {
     date: '2026-12-01',
+    level: 100,
     marketAt: '2026-12-01T21:00:00Z',
     recordedAt: '2026-12-01T21:30:04Z',
     run: '123',
@@ -117,7 +126,7 @@ test('record times, missed signals, fills and each cash window remain legible on
   await expect(page.locator('.fw-spell')).toContainText('$3.00')
   await expect(page.getByText('+$194.00', { exact: true })).toHaveCount(2)
   await expect(page.getByText('Missed · carry', { exact: true })).toBeVisible()
-  await expect(page.locator('.fw-scroll').first()).toContainText('16:30:04 ET')
+  await expect(page.getByRole('row').filter({ hasText: '16:30:04 ET' })).toBeVisible()
   await page.getByText('Simulated opening fills', { exact: false }).click()
   await expect(page.locator('.fw-details')).toContainText('10:02:30 ET')
   await expect(page.locator('.fw-details')).toContainText('$999.80')
@@ -126,4 +135,128 @@ test('record times, missed signals, fills and each cash window remain legible on
   await expect(page.getByRole('heading', { name: '从收盘信号到次日开盘' })).toBeVisible()
   await expect(page.getByText('漏记 · 延续仓位', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+test('a missed close, a pending instruction and an actual opening fill stay distinct', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'))
+  const r = structuredClone(initial)
+  r.protocol.baseClose = 100
+  r.nextObservation = '2026-12-03T21:20:00Z'
+  const close = (
+    day: string,
+    next: string,
+    signal: {
+      probability: number
+      targets: { model: number; trend: number; market: number }
+    } | null,
+  ) => ({
+    date: day,
+    level: 100,
+    phase: 'close' as const,
+    marketAt: day + 'T21:00:00Z',
+    recordedAt: signal ? day + 'T21:24:00Z' : next + 'T05:30:00Z',
+    run: '123',
+    signal,
+    nextOpenAt: next + 'T14:30:00Z',
+  })
+  const open = (day: string) => ({
+    date: day,
+    phase: 'open' as const,
+    marketAt: day + 'T14:30:00Z',
+    recordedAt: day + 'T14:55:00Z',
+    run: '124',
+    level: 101,
+  })
+  const s = { probability: 0.62, targets: { model: 1, trend: 0, market: 1 } }
+  r.events = [
+    close('2026-11-30', '2026-12-01', null),
+    open('2026-12-01'),
+    close('2026-12-01', '2026-12-02', s),
+  ]
+  const fill = (day: string, rule: 'model' | 'market') => ({
+    ...open(day),
+    rule,
+    side: 'buy' as const,
+    commission: 1,
+    slippage: 2,
+    fillPrice: 101.02,
+    shares: 98.97,
+    notional: 9998,
+  })
+  r.fills = [fill('2026-12-01', 'market')]
+  await page.route(feed, (route) => route.fulfill({ json: r }))
+  await page.goto(base + '#lab-forward')
+  const panel = page.getByRole('region', { name: 'Opening review' })
+  const model = panel.getByRole('row', { name: /Neural model/ })
+  await expect(model).toContainText('Buy SPY')
+  await expect(model).toContainText('Awaiting print')
+  await expect(model.getByRole('cell', { name: '—', exact: true })).toHaveCount(2)
+  await expect(panel.getByRole('row', { name: /Trend filter/ })).toContainText('Keep cash')
+  await page.getByLabel('Opening session').selectOption('2026-12-01')
+  await expect(panel).toContainText('close signal missed')
+  await expect(model).toContainText('Carry cash')
+  await expect(model).toContainText('No trade')
+  await expect(model.getByRole('cell', { name: '$0.00', exact: true })).toHaveCount(2)
+  await expect(panel.getByRole('row', { name: /Buy & hold SPY/ })).toContainText(
+    '98.9700 shares at $101.02',
+  )
+  await expect(panel).toContainText('+1.00% from prior close')
+  r.events.push(open('2026-12-02'))
+  r.fills.push(fill('2026-12-02', 'model'))
+  await page.reload()
+  await expect(model).toContainText('$1.00')
+  await expect(model).toContainText('$2.00')
+  const trend = panel.getByRole('row', { name: /Trend filter/ })
+  await expect(trend).toContainText('Keep cash')
+  await expect(trend).toContainText('No trade')
+  const journal = page
+    .locator('.fw-section')
+    .filter({ has: page.getByRole('heading', { name: 'Signals recorded after the close' }) })
+  await journal.getByRole('button', { name: 'Missed (1)' }).click()
+  await expect(journal.getByRole('row')).toHaveCount(2)
+  await expect(journal).toContainText('2026-11-30 16:00:00 ET')
+  await journal.getByRole('button', { name: 'Missed (1)' }).click()
+  await expect(journal.getByRole('row')).toHaveCount(3)
+})
+
+test('an overdue branch cache is checked against a public immutable revision and never replaces a newer view', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-02T23:00:00Z'))
+  const stale = structuredClone(initial)
+  stale.nextObservation = '2026-12-02T21:20:00Z'
+  const fresh = structuredClone(stale)
+  fresh.events.push({
+    date: '2026-12-02',
+    phase: 'close',
+    level: 100,
+    run: '123',
+    marketAt: '2026-12-02T21:00:00Z',
+    recordedAt: '2026-12-02T21:25:00Z',
+    signal: { probability: 0.69, targets: { model: 1, trend: 1, market: 1 } },
+    nextOpenAt: '2026-12-03T14:30:00Z',
+  })
+  fresh.nextObservation = '2026-12-03T14:50:00Z'
+  const sha = 'a'.repeat(40)
+  let unavailable = false
+  await page.route(feed, (route) => route.fulfill({ json: stale }))
+  await page.route(
+    'https://api.github.com/repos/Chencharl/Trade_bo/git/ref/heads/forward-data*',
+    (route) =>
+      unavailable
+        ? route.fulfill({ status: 503, body: '' })
+        : route.fulfill({ json: { object: { sha } } }),
+  )
+  await page.route('**/' + sha + '/ledger.json', (route) => route.fulfill({ json: fresh }))
+  await page.goto(base + '#lab-forward')
+  await expect(page.getByRole('region', { name: 'Opening review' })).toContainText('2026-12-02')
+  await expect(page.locator('.fw-delay')).toHaveCount(0)
+  unavailable = true
+  const req = page.waitForResponse(
+    (r) => r.url().includes('/git/ref/heads/forward-data') && r.status() === 503,
+  )
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await req
+  await expect(page.getByRole('region', { name: 'Opening review' })).toContainText('2026-12-02')
 })
