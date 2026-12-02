@@ -46,10 +46,14 @@ jobs:
           options=()
           if [[ "$MANUAL" == true ]]; then options+=(--probe); fi
           python scripts/spy_forward_ops.py collect .forward-data/ledger.json "${options[@]}"
+      - name: Reconcile the latest opening against prior holdings
+        run: python scripts/spy_opening_check.py .forward-data/ledger.json > "$RUNNER_TEMP/opening-review.md"
       - name: Verify and publish new receipts
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/spy_forward_publish.py .forward-data/ledger.json "$RUNNER_TEMP/previous.json"
+      - name: Attach the verified opening balances and costs
+        run: cat "$RUNNER_TEMP/opening-review.md" >> "$GITHUB_STEP_SUMMARY"
 
   alerts:
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' }}

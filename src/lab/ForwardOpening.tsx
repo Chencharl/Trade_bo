@@ -72,7 +72,12 @@ export default function ForwardOpening({ r, t }: { r: ForwardReport; t: Text }) 
               )}
             </span>
             <small>
-              {t('Opening print recorded', '开盘价实际记录于')} {time(open.recordedAt)}
+              {t('Opening print recorded', '开盘价实际记录于')}{' '}
+              {open.run ? (
+                <a href={repo + '/actions/runs/' + open.run}>{time(open.recordedAt)}</a>
+              ) : (
+                time(open.recordedAt)
+              )}
             </small>
           </>
         ) : (
