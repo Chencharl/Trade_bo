@@ -44,6 +44,24 @@ def _board(mode: str, model: dict | None = None, symbols: list[str] | None = Non
 
 
 class Handler(BaseHTTPRequestHandler):
+    def local_api_request(self) -> bool:
+        try:
+            host = urlsplit("//" + self.headers.get("Host", ""))
+            origin = self.headers.get("Origin")
+            local = {"127.0.0.1", "::1", "localhost"}
+            if host.hostname not in local or host.username or host.password or host.path:
+                return False
+            if origin is None:
+                return True
+            site = urlsplit(origin)
+            return (site.scheme in {"http", "https"} and site.hostname in local
+                    and not (site.username or site.password or site.path or site.query or site.fragment))
+        except ValueError:
+            return False
+
+    def log_request(self, code="-", size="-"):
+        self.log_message("HTTP status %s · %s bytes", code, size)
+
     def _json(self, status: int, value: dict | list) -> None:
         body = json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
         self.send_response(status)
@@ -66,6 +84,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = urlsplit(self.path)
+        if path.path.startswith("/api/") and not self.local_api_request():
+            return self._json(403, {"error": "Local requests only."})
         if path.path == "/api/dashboard":
             try:
                 mode = parse_qs(path.query).get("mode", ["demo"])[0]
@@ -89,6 +109,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def do_POST(self) -> None:
+        if not self.local_api_request():
+            return self._json(403, {"error": "Local requests only."})
         try:
             body = self._body()
             mode = body.get("mode", "demo")

@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from threading import Lock
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import HTTPRedirectHandler, build_opener
 
 DEFAULT_POLICY = {"max_position_pct": 22.0, "max_sector_pct": 32.0,
                   "min_cash_pct": 12.0, "risk_per_trade_pct": 1.0,
@@ -81,6 +81,13 @@ def default_model(assets: list[dict]) -> dict:
             "policy": DEFAULT_POLICY.copy(), "label": "Unfunded example model"}
 
 
+class _NoProviderRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+# The credential belongs only at the configured HTTPS endpoint.
+_provider = build_opener(_NoProviderRedirect())
 _CACHE: dict[str, tuple[float, dict]] = {}
 _RATE_LOCK = Lock()
 _LAST_REQUEST_AT = float("-inf")
@@ -110,16 +117,18 @@ def _query(function: str, symbol: str, key: str, ttl: int) -> dict:
     url = "https://www.alphavantage.co/query?" + urlencode(params)
     try:
         _wait_for_provider_slot()
-        with urlopen(url, timeout=15) as response:
+        with _provider.open(url, timeout=15) as response:
             payload = json.load(response)
-    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
-        raise RuntimeError("The market data provider is unavailable. Check the network, key, and quota.") from exc
+    except (HTTPError, URLError, TimeoutError, ValueError):
+        raise RuntimeError("The market data provider is unavailable. Check the network, key, and quota.") from None
     if not isinstance(payload, dict):
         raise RuntimeError("The market data provider returned an invalid response.")
     if any(k in payload for k in ("Note", "Information")):
         raise RuntimeError("The market data provider reached a rate, quota, or access limit. Wait and retry with fewer tickers.")
     if "Error Message" in payload:
         raise RuntimeError("The market data provider rejected this endpoint or ticker.")
+    if key in json.dumps(payload):
+        raise RuntimeError("The provider response contained private request data.")
     _CACHE[cache_key] = (time.time(), payload)
     return payload
 

@@ -30,12 +30,17 @@ jobs:
       - run: npm test
       - run: npm run format:check
       - run: npm run build
+      - run: bash scripts/check-public.sh
       - run: python -m pip install -r scripts/requirements-forward.txt
       - run: python -m unittest discover -s tests -v
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
+      - name: Check browser traces before sharing them
+        id: safe_traces
+        if: failure() && hashFiles('test-results/**') != ''
+        run: bash scripts/check-public.sh --traces test-results
       - name: Save browser failure details
-        if: failure()
+        if: failure() && steps.safe_traces.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: pages-browser-failure-details

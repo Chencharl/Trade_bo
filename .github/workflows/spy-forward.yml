@@ -4,12 +4,12 @@ on:
   schedule:
     - cron: '53 9 * * 1-5'
       timezone: America/New_York
-    - cron: '27 10,13,16,17,20 * * 1-5'
+    - cron: '27,47 10,13,16-22 * * 1-5'
       timezone: America/New_York
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: spy-forward-ledger
@@ -19,7 +19,9 @@ jobs:
   record:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,28 +30,44 @@ jobs:
         with:
           ref: forward-data
           path: .forward-data
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: scripts/requirements-forward.txt
       - run: python -m pip install -r scripts/requirements-forward.txt
-      - run: python -m unittest discover -s tests -p 'test_spy_forward.py' -v
-      - name: Observe regular-session SPY data
+      - run: python -m unittest discover -s tests -p 'test_spy_forward*.py' -v
+      - name: Collect and retry transient failures
         env:
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           cp .forward-data/ledger.json "$RUNNER_TEMP/previous.json"
           options=()
           if [[ "$MANUAL" == true ]]; then options+=(--probe); fi
-          python scripts/spy_forward.py .forward-data/ledger.json "${options[@]}"
-      - name: Publish new receipts
-        working-directory: .forward-data
+          python scripts/spy_forward_ops.py collect .forward-data/ledger.json "${options[@]}"
+      - name: Verify and publish new receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/spy_forward_publish.py .forward-data/ledger.json "$RUNNER_TEMP/previous.json"
+
+  alerts:
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' }}
+    needs: record
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Notify the owner of missing or overdue receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECORD_RESULT: ${{ needs.record.result }}
         run: |
-          if git diff --quiet -- ledger.json; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- ledger.json
-          git commit -m "Record SPY forward observations for run $GITHUB_RUN_ID"
-          python ../scripts/spy_forward.py ledger.json --before-push "$RUNNER_TEMP/previous.json"
-          git push origin HEAD:refs/heads/forward-data
+          options=()
+          if [[ "$RECORD_RESULT" != success ]]; then options+=(--failed); fi
+          python3 scripts/spy_forward_ops.py notify "${options[@]}"

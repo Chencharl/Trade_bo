@@ -1,0 +1,116 @@
+"""Publish only the verified ledger, using the previous Git blob as an atomic precondition."""
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from subprocess import SubprocessError
+from spy_forward import guard, run
+from spy_forward_ops import REPO, gh
+
+
+def source(receipt):
+    if set(receipt) != {"prices", "issuer", "quoteThrough"} or not all(
+        re.fullmatch("[0-9a-f]{64}", receipt[k]) for k in ("prices", "issuer")
+    ):
+        raise ValueError("Invalid public source receipt")
+    datetime.fromisoformat(receipt["quoteThrough"])
+
+
+def public_fields(report):
+    for row in report["events"]:
+        fields = {"date", "phase", "marketAt", "recordedAt", "run", "level", "source"}
+        fields |= (
+            {"distribution", "payable"}
+            if row["phase"] == "open"
+            else {"nextOpenAt", "signal"}
+        )
+        if set(row) != fields:
+            raise ValueError("Unexpected fields in an event")
+        if row.get("signal") is not None and set(row["signal"]) != {
+            "probability",
+            "features",
+            "targets",
+        }:
+            raise ValueError("Unexpected fields in a signal")
+        if (
+            row["phase"] == "open"
+            and row["payable"]
+            and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", row["payable"])
+        ):
+            raise ValueError("Invalid payable date")
+    activation = report["activation"]
+    if activation and (
+        set(activation) != {"recordedAt", "marketSession", "source", "run"}
+        or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", activation["marketSession"])
+    ):
+        raise ValueError("Unexpected activation receipt")
+    for row in report["events"] + ([activation] if activation else []):
+        datetime.fromisoformat(row["recordedAt"])
+        if row["run"] is not None and not re.fullmatch("[0-9]+", row["run"]):
+            raise ValueError("Invalid Actions run number")
+        source(row["source"])
+
+
+def git_blob(data):
+    return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+
+
+def publish(path, before):
+    data, old = path.read_bytes(), before.read_bytes()
+    if data == old:
+        print("No new receipts")
+        return
+    report, previous = json.loads(data), json.loads(old)
+    run(path, verify_only=True)
+    public_fields(report)
+    endpoint = f"repos/{REPO}/contents/ledger.json"
+    payload = dict(
+        branch="forward-data",
+        sha=git_blob(old),
+        content=base64.b64encode(data).decode(),
+        message="Record SPY forward observations for run "
+        + os.environ["GITHUB_RUN_ID"],
+    )
+    for delay in (0, 12, 35):
+        if delay:
+            time.sleep(delay)
+        try:
+            actual = gh("api", endpoint + "?ref=forward-data", "--jq", ".sha").strip()
+            if actual == git_blob(data):
+                return
+            if actual != payload["sha"]:
+                raise ValueError(
+                    "Another receipt was published; preserve the newer ledger"
+                )
+            guard(previous, report, datetime.now(timezone.utc))
+            gh(
+                "api",
+                "--method",
+                "PUT",
+                endpoint,
+                "--input",
+                "-",
+                "--silent",
+                payload=payload,
+            )
+            return
+        except (SubprocessError, OSError):
+            pass
+    raise RuntimeError("Publication failed after three attempts")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("ledger", type=Path)
+    p.add_argument("previous", type=Path)
+    args = p.parse_args()
+    try:
+        publish(args.ledger, args.previous)
+    except Exception as error:
+        raise SystemExit("Publication failed (" + type(error).__name__ + ").") from None
