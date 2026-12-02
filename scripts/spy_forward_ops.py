@@ -66,16 +66,24 @@ def notify(report, now, failed=False):
     items = incidents(report, now, failed)
     if not items:
         return
-    # Use the issues endpoint directly; search indexing can lag after creation.
+    # The REST creator filter can omit App-authored issues. The issue connection
+    # enumerates both open and closed issues directly, without the search index.
+    query = """query($endCursor:String) {
+      repository(owner:"Chencharl",name:"Trade_bo"){
+        issues(first:100,after:$endCursor,orderBy:{field:CREATED_AT,direction:DESC}){
+          nodes{title author{login __typename}} pageInfo{hasNextPage endCursor}
+        }
+      }
+    }"""
     pages = json.loads(
-        gh(
-            "api",
-            "--paginate",
-            "--slurp",
-            f"repos/{REPO}/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100",
-        )
+        gh("api", "graphql", "--paginate", "--slurp", "-f", "query=" + query)
     )
-    known = {r["title"] for page in pages for r in page if "pull_request" not in r}
+    known = {
+        issue["title"]
+        for page in pages
+        for issue in page["data"]["repository"]["issues"]["nodes"]
+        if issue["author"] == {"login": "github-actions", "__typename": "Bot"}
+    }
     for (day, phase, kind), reason in items.items():
         title = f"SPY collection {kind} · {day} {phase}"
         if title in known:

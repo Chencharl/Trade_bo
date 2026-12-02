@@ -61,7 +61,25 @@ class ReceiptTest(unittest.TestCase):
         def fake(*cmd, payload=None):
             if payload is None:
                 return json.dumps(
-                    [[{"title": "SPY collection missed · 2026-12-01 close"}]]
+                    [
+                        {
+                            "data": {
+                                "repository": {
+                                    "issues": {
+                                        "nodes": [
+                                            {
+                                                "title": "SPY collection missed · 2026-12-01 close",
+                                                "author": {
+                                                    "login": "github-actions",
+                                                    "__typename": "Bot",
+                                                },
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    ]
                 )
             self.assertEqual(
                 payload["title"], "SPY collection overdue · 2026-12-02 close"
