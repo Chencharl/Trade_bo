@@ -49,12 +49,15 @@ def check(r):
     ]
     labels = {"model": "Neural model", "trend": "Trend filter", "market": "Hold SPY"}
     balances = {}
+    opening_parts = {}
     for k in KEYS:
         old = previous[k]
         shares = math.fsum(
             quantity(f) for f in r["fills"] if f["rule"] == k and f["date"] < day
         )
-        nav = old["ending"] + shares * (op - prev_px + e["distribution"] * scale)
+        price_move = shares * (op - prev_px)
+        dividend = shares * e["distribution"] * scale
+        nav = old["ending"] + price_move + dividend
         today = [f for f in r["fills"] if f["rule"] == k and f["date"] == day]
         fee = slip = 0.0
         trades = []
@@ -91,6 +94,7 @@ def check(r):
             )
         if int(shares > 1e-8) != target or target != r["accounts"][k]["target"]:
             raise ValueError("Opening holdings disagree with the saved instruction")
+        opening_parts[k] = (old["ending"], price_move, dividend, -fee, -slip)
         balances[k] = nav - fee - slip
         mark = events[-1]["level"] * scale
         equal(balances[k] + shares * (mark - op), r["accounts"][k]["ending"])
@@ -106,6 +110,17 @@ def check(r):
             balances["model"] - balances["market"],
         ),
     ]
+    lines += [
+        "",
+        "| Versus holding SPY | Prior close gap | Overnight price | Dividend | Commission | Slippage | Net opening gap |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for k in ("model", "trend"):
+        parts = [a - b for a, b in zip(opening_parts[k], opening_parts["market"])]
+        gap = balances[k] - balances["market"]
+        equal(math.fsum(parts), gap)
+        cells = [f"{n:+,.2f}" if abs(n) >= 0.005 else "0.00" for n in [*parts, gap]]
+        lines.append(f"| {labels[k]} | " + " | ".join(cells) + " |")
     if events[-1]["phase"] == "close":
         next_open = (
             datetime.fromisoformat(events[-1]["nextOpenAt"])

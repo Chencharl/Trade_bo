@@ -4,7 +4,7 @@ I built TradeBo to study one question: when a strategy sells to avoid a loss, do
 
 **[Follow the SPY forward test](https://chencharl.github.io/Trade_bo/#lab-forward)** · [Explore the historical test](https://chencharl.github.io/Trade_bo/#lab)
 
-Three simulated accounts start with $10,000 each. One follows the frozen model, one follows the monthly trend filter, and one holds SPY. Starting November 30, 2026, TradeBo publishes each signal after the New York close and prices any resulting order at the next regular open. Open an exit to see how much of the decline the model avoided, how much of the rebound it missed, and which account came out ahead after costs. [Forward-test rules and public receipts](docs/STRATEGY_SPY_FORWARD.md)
+Three simulated accounts start with $10,000 each. One follows the frozen model, one follows the monthly trend filter, and one holds SPY. Starting November 30, 2026, TradeBo publishes each signal after the New York close and prices any resulting order at the next regular open. The [December 3 opening review](https://chencharl.github.io/Trade_bo/?opening=2026-12-03#lab-forward) shows what each account traded and how much of its lead or shortfall came from overnight prices and trading costs. [Forward-test rules and public receipts](docs/STRATEGY_SPY_FORWARD.md)
 
 ## What happened with SPY?
 

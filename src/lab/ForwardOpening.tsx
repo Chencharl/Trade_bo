@@ -1,12 +1,33 @@
 import { useState } from 'react'
+import OpeningComparison from './OpeningComparison'
 import { keys, openings, repo, time, type ForwardReport } from './forwardLedger'
 import { money, names, signedPercent, type Text } from './spyDaily'
 
 export default function ForwardOpening({ r, t }: { r: ForwardReport; t: Text }) {
-  const [selected, setSelected] = useState('')
+  const [selected, setSelected] = useState(
+    () => new URLSearchParams(window.location.search).get('opening') ?? '',
+  )
   const pairs = openings(r)
-  const pair = pairs.find((p) => p.day === selected) ?? pairs[0]
-  if (!pair) return null
+  const pair = selected ? pairs.find((p) => p.day === selected) : pairs[0]
+  function selectDay(day: string) {
+    const url = new URL(window.location.href)
+    if (day) url.searchParams.set('opening', day)
+    else url.searchParams.delete('opening')
+    window.history.replaceState(window.history.state, '', url)
+    setSelected(day)
+  }
+  if (!pair)
+    return selected ? (
+      <section className="fw-section">
+        <p>
+          {t(
+            'This opening has no receipt or scheduled signal in the loaded ledger.',
+            '当前账本尚无所选开盘的回执或前一日信号。',
+          )}
+        </p>
+        <button onClick={() => selectDay('')}>{t('Show latest opening', '查看最近开盘')}</button>
+      </section>
+    ) : null
   const { day, prior, open } = pair
   const price = open && (open.level * r.protocol.baseClose) / 100
   const gap = open && prior && open.level / prior.level - 1
@@ -24,8 +45,8 @@ export default function ForwardOpening({ r, t }: { r: ForwardReport; t: Text }) 
       <div className="fw-heading">
         <h2 id="fw-open-title">{t('Opening review', '开盘执行明细')}</h2>
         <label>
-          {t('Opening session', '开盘交易日')}{' '}
-          <select value={day} onChange={(event) => setSelected(event.target.value)}>
+          {t('Opening session (ET)', '开盘交易日（美东）')}{' '}
+          <select value={day} onChange={(event) => selectDay(event.target.value)}>
             {pairs.map((p) => (
               <option value={p.day} key={p.day}>
                 {p.day}
@@ -72,7 +93,7 @@ export default function ForwardOpening({ r, t }: { r: ForwardReport; t: Text }) 
               )}
             </span>
             <small>
-              {t('Opening print recorded', '开盘价实际记录于')}{' '}
+              {time(open.marketAt)} · {t('Opening print recorded', '开盘价实际记录于')}{' '}
               {open.run ? (
                 <a href={repo + '/actions/runs/' + open.run}>{time(open.recordedAt)}</a>
               ) : (
@@ -97,7 +118,7 @@ export default function ForwardOpening({ r, t }: { r: ForwardReport; t: Text }) 
         )}
       </div>
       <div className="fw-scroll">
-        <table>
+        <table aria-label={t('Simulated opening trades', '模拟开盘成交')}>
           <thead>
             <tr>
               {titles.map((s) => (
@@ -154,6 +175,10 @@ export default function ForwardOpening({ r, t }: { r: ForwardReport; t: Text }) 
           </tbody>
         </table>
       </div>
+      <OpeningComparison r={r} day={day} t={t} />
+      <a className="fw-permalink" href={'?opening=' + day + '#lab-forward'}>
+        {t('Link to this opening', '本次开盘的固定链接')}
+      </a>
     </section>
   )
 }

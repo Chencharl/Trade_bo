@@ -18,7 +18,17 @@ For every model transition from SPY to cash, accumulate SPY declines avoided and
 
 Select an exit to see the daily SPY declines avoided and gains missed. These are sums of the negative and positive open-to-open moves of one share, including distributions, divided by its exit price. For an open interval the last move runs to the latest available mark. Both numbers can be positive during the same exit. The return comparison starts each account from its own pre-sale balance and includes the cost of the sale and buyback. The dollar difference for a single exit scales this same-window return gap to $10,000. The journal links a signal to its recording run. The opening fills show prices, quantities, commissions and slippage.
 
-![December 2 opening review. Both active accounts carried cash following a missed signal, while the passive account kept its SPY shares.](spy-forward.png)
+### Compare accounts at a particular open
+
+The [December 3 review](https://chencharl.github.io/Trade_bo/?opening=2026-12-03#lab-forward) stays on that session as newer receipts arrive. At the December 2 close the model and trend filter each held $10,000 in cash. The passive account already held 13.5917 SPY shares worth $10,042.40. Both active accounts had instructions to buy at the next open. Until the public opening receipt arrives, only the $42.40 carried shortfall is known.
+
+For each strategy, `opening-gap-1` starts with its dollar lead over holding SPY at the previous close. The price contribution equals the difference in shares held overnight times the change from the previous close to the opening price. On an ex-date, multiply that same share difference by the distribution per share. Then add the benchmark’s commission minus the strategy’s commission, and likewise for slippage. The sum equals the gap between the two accounts immediately after trading, both marked at the observed open. Payment of an existing dividend receivable moves money into cash without creating income a second time. The interface reconstructs both balances from the timestamped prices, signed fill notionals, commissions, and dividend entitlements. The collector independently checks the total against the simulation before publishing.
+
+![December 3 review before the opening receipt. The model and trend filter both have buy instructions and each trails holding SPY by $42.40 at the previous close.](spy-forward.png)
+
+### Why use SPY?
+
+Both active rules trade SPY. Holding the same fund over the same dates measures the impact of changing exposure and paying for those trades. SPY tracks the S&P 500 and its trading history covers both the 2008 and 2020 declines. A separate test on VTI, with holding VTI as its own benchmark, would ask whether the rule also works across a broader US market that includes smaller companies. VOO follows the same S&P 500 index and would suit a comparison between funds tracking that index. [State Street on SPY](https://www.ssga.com/us/en/individual/etfs/state-street-spdr-sp-500-etf-trust-spy) · [Vanguard on VTI](https://advisors.vanguard.com/investments/products/vti/vanguard-total-stock-market-etf) · [Vanguard on VOO](https://advisors.vanguard.com/investments/products/voo/vanguard-sp-500-etf)
 
 ## Automatic updates and audit trail
 

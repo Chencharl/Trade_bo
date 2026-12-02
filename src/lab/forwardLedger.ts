@@ -7,7 +7,8 @@ type Key = (typeof keys)[number]
 type Timestamp = { date: string; marketAt: string; recordedAt: string; run: string | null }
 type Signal = { targets: Record<Key, number>; probability: number }
 type Event = Timestamp & { level: number } & (
-    { phase: 'close'; signal: Signal | null; nextOpenAt: string } | { phase: 'open' }
+    | { phase: 'close'; signal: Signal | null; nextOpenAt: string }
+    | { phase: 'open'; distribution: number }
   )
 export type Close = Extract<Event, { phase: 'close' }>
 type Fill = Timestamp & {
@@ -83,7 +84,7 @@ function readableEvent(e: Event) {
     e.date !== e.marketAt.slice(0, 10)
   )
     return false
-  if (e.phase === 'open') return true
+  if (e.phase === 'open') return Number.isFinite(e.distribution) && e.distribution >= 0
   if (e.phase !== 'close' || !Number.isFinite(Date.parse(e.nextOpenAt))) return false
   return (
     e.signal === null ||

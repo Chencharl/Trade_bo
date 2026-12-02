@@ -58,6 +58,7 @@ test('record times, missed signals, fills and each cash window remain legible on
       ...header,
       date: '2026-12-02',
       phase: 'open',
+      distribution: 0,
       marketAt: '2026-12-02T14:30:00Z',
       recordedAt: '2026-12-02T15:02:30Z',
     },
@@ -101,7 +102,6 @@ test('record times, missed signals, fills and each cash window remain legible on
   r.fills = [
     {
       ...header,
-      phase: 'open',
       rule: 'model',
       side: 'sell',
       date: '2026-12-02',
@@ -163,6 +163,7 @@ test('a missed close, a pending instruction and an actual opening fill stay dist
   const open = (day: string) => ({
     date: day,
     phase: 'open' as const,
+    distribution: 0,
     marketAt: day + 'T14:30:00Z',
     recordedAt: day + 'T14:55:00Z',
     run: '124',
@@ -188,26 +189,37 @@ test('a missed close, a pending instruction and an actual opening fill stay dist
   await page.route(feed, (route) => route.fulfill({ json: r }))
   await page.goto(base + '#lab-forward')
   const panel = page.getByRole('region', { name: 'Opening review' })
-  const model = panel.getByRole('row', { name: /Neural model/ })
+  const trades = panel.getByRole('table', { name: 'Simulated opening trades' })
+  const model = trades.getByRole('row', { name: /Neural model/ })
   await expect(model).toContainText('Buy SPY')
   await expect(model).toContainText('Awaiting print')
   await expect(model.getByRole('cell', { name: '—', exact: true })).toHaveCount(2)
-  await expect(panel.getByRole('row', { name: /Trend filter/ })).toContainText('Keep cash')
+  await expect(trades.getByRole('row', { name: /Trend filter/ })).toContainText('Keep cash')
   await page.getByLabel('Opening session').selectOption('2026-12-01')
   await expect(panel).toContainText('close signal missed')
   await expect(model).toContainText('Carry cash')
   await expect(model).toContainText('No trade')
   await expect(model.getByRole('cell', { name: '$0.00', exact: true })).toHaveCount(2)
-  await expect(panel.getByRole('row', { name: /Buy & hold SPY/ })).toContainText(
+  await expect(trades.getByRole('row', { name: /Buy & hold SPY/ })).toContainText(
     '98.9700 shares at $101.02',
   )
   await expect(panel).toContainText('+1.00% from prior close')
+  const breakdown = panel.getByRole('table', { name: 'Opening gap versus holding SPY' })
+  await expect(page).toHaveURL(/opening=2026-12-01#lab-forward$/)
+  await expect(breakdown.getByRole('row', { name: /Commission difference/ })).toContainText(
+    '+$1.00',
+  )
+  await page.getByLabel('Opening session').selectOption('2026-12-02')
+  await expect(breakdown.getByRole('row', { name: /Net gap at this open/ })).toContainText('—')
   r.events.push(open('2026-12-02'))
   r.fills.push(fill('2026-12-02', 'model'))
+  r.events.push(close('2026-12-02', '2026-12-03', s))
   await page.reload()
+  await expect(page.getByLabel('Opening session')).toHaveValue('2026-12-02')
+  await expect(breakdown.getByRole('row', { name: /Slippage difference/ })).toContainText('−$2.00')
   await expect(model).toContainText('$1.00')
   await expect(model).toContainText('$2.00')
-  const trend = panel.getByRole('row', { name: /Trend filter/ })
+  const trend = trades.getByRole('row', { name: /Trend filter/ })
   await expect(trend).toContainText('Keep cash')
   await expect(trend).toContainText('No trade')
   const journal = page
@@ -217,7 +229,7 @@ test('a missed close, a pending instruction and an actual opening fill stay dist
   await expect(journal.getByRole('row')).toHaveCount(2)
   await expect(journal).toContainText('2026-11-30 16:00:00 ET')
   await journal.getByRole('button', { name: 'Missed (1)' }).click()
-  await expect(journal.getByRole('row')).toHaveCount(3)
+  await expect(journal.getByRole('row')).toHaveCount(4)
 })
 
 test('an overdue branch cache is checked against a public immutable revision and never replaces a newer view', async ({
