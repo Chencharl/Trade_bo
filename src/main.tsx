@@ -17,6 +17,7 @@ const currentRoute = () =>
     : window.location.hash === '#lab-forward' ||
         window.location.hash === '#lab-etfs' ||
         window.location.hash === '#lab-etf-launch' ||
+        window.location.hash === '#lab-etf-reviews' ||
         window.location.hash === '#lab-timing-test' ||
         window.location.hash === '#lab-exposure' ||
         window.location.hash === '#lab-reversal-filters' ||
@@ -106,12 +107,14 @@ function Root() {
       {(route === 'daily' ||
         route === '#lab-forward' ||
         route === '#lab-etfs' ||
-        route === '#lab-etf-launch') && (
+        route === '#lab-etf-launch' ||
+        route === '#lab-etf-reviews') && (
         <Suspense fallback={<p>Opening Strategy Lab…</p>}>
           <SpyDailyPage
             forward={route === '#lab-forward'}
             paired={route === '#lab-etfs'}
             launch={route === '#lab-etf-launch'}
+            reviews={route === '#lab-etf-reviews'}
           />
         </Suspense>
       )}

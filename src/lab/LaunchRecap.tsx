@@ -15,12 +15,14 @@ import { money, names, pct, signedMoney, signedPercent, type Text } from './spyD
 import { usePublicSnapshot } from './useForwardLedger'
 import './etf-forward.css'
 
-const dollars = (n: number) => (Math.abs(n) < 0.005 ? money(0) : signedMoney(n))
+export const dollars = (n: number) => (Math.abs(n) < 0.005 ? money(0) : signedMoney(n))
 function Fill({ order, side, t }: { order: Order; side: 'sell' | 'buy' | 'reinvest'; t: Text }) {
   if (!order.shares)
     return (
       <>
-        {t('Stayed in cash', '保持现金')}
+        {order.heldShares
+          ? t('Held ', '继续持有 ') + order.heldShares.toFixed(4) + t(' shares', ' 股')
+          : t('Stayed in cash', '保持现金')}
         <small>
           {t('Cost', '成本')} {money(0)}
         </small>
@@ -47,7 +49,7 @@ function Fill({ order, side, t }: { order: Order; side: 'sell' | 'buy' | 'reinve
   )
 }
 
-function Review({ r, t }: { r: Recap; t: Text }) {
+export function Review({ r, t, daily = false }: { r: Recap; t: Text; daily?: boolean }) {
   const labels = { ...names(t), market: t('Buy & hold', '一直持有') }
   const has = (p: keyof FundDay) => symbols.some((s) => r.funds[s][p] !== null)
   function row(label: string, value: (f: FundDay, s: SymbolName) => ReactNode, group = false) {
@@ -69,8 +71,9 @@ function Review({ r, t }: { r: Recap; t: Text }) {
         const text = time(receipt.recordedAt)
         return (
           <>
-            {t('Recorded', '已记录')}
+            {daily ? time(receipt.marketAt).slice(11) : t('Recorded', '已记录')}
             <small>
+              {daily && t('Logged ', '回执 ')}
               {receipt.run ? <a href={repo + '/actions/runs/' + receipt.run}>{text}</a> : text}
             </small>
           </>
@@ -79,10 +82,38 @@ function Review({ r, t }: { r: Recap; t: Text }) {
       true,
     )
   }
+  const outcomes = has('close') && (
+    <>
+      {row(
+        t('Buy & hold · net P&L', '一直持有 · 净盈亏'),
+        (f) => f.close && dollars(f.close.accounts.market.net),
+      )}
+      {(['model', 'trend'] as const).map((k) =>
+        row(
+          labels[k] + t(' vs holding', '对比持有'),
+          (f) =>
+            f.close && (
+              <>
+                <b>{dollars(f.close.accounts[k].vsHold)}</b>
+                <small>
+                  {t('Net P&L', '账户净盈亏')} {dollars(f.close.accounts[k].net)}
+                </small>
+              </>
+            ),
+        ),
+      )}
+    </>
+  )
   return (
     <>
       <section className="etf-score launch-book">
-        <table aria-label={t('First-session receipts', '首日交易回执')}>
+        <table
+          aria-label={
+            daily
+              ? t('Session receipts', '当日交易回执')
+              : t('First-session receipts', '首日交易回执')
+          }
+        >
           <thead>
             <tr>
               <th scope="col">{t('Eastern time', '美东时间')}</th>
@@ -91,13 +122,31 @@ function Review({ r, t }: { r: Recap; t: Text }) {
             </tr>
           </thead>
           <tbody>
-            {stage(t('Dec 3 · 16:00 close signal', '12 月 3 日 · 16:00 收盘信号'), 'signal')}
+            {daily && outcomes && (
+              <>
+                <tr className="launch-stage">
+                  <th scope="row" colSpan={3}>
+                    {t('Day’s result after costs', '当日扣费后结果')}
+                  </th>
+                </tr>
+                {outcomes}
+              </>
+            )}
+            {stage(
+              daily
+                ? r.signalDay + t(' · close signal', ' · 收盘信号')
+                : t('Dec 3 · 16:00 close signal', '12 月 3 日 · 16:00 收盘信号'),
+              'signal',
+            )}
             {has('signal') &&
               (['model', 'trend'] as const).map((k) =>
                 row(labels[k], (f, s) => {
                   const signal = f.signal
                   if (!signal) return null
-                  if (!signal.targets) return t('Missed · carry cash', '漏记 · 延续现金')
+                  if (!signal.targets)
+                    return daily
+                      ? t('Missed · carry position', '漏记 · 延续前一仓位')
+                      : t('Missed · carry cash', '漏记 · 延续现金')
                   return (
                     <>
                       <b>{signal.targets[k] ? t('Hold ', '持有 ') + s : t('Cash', '现金')}</b>
@@ -110,19 +159,36 @@ function Review({ r, t }: { r: Recap; t: Text }) {
                   )
                 }),
               )}
-            {stage(t('Dec 4 · 09:30 simulated open', '12 月 4 日 · 09:30 模拟开盘'), 'open')}
+            {stage(
+              daily
+                ? r.tradeDay + t(' · simulated open', ' · 模拟开盘')
+                : t('Dec 4 · 09:30 simulated open', '12 月 4 日 · 09:30 模拟开盘'),
+              'open',
+            )}
             {has('open') && (
               <>
                 {row(t('ETF opening price', 'ETF 开盘价'), (f) => f.open && money(f.open.price))}
                 {keys.map((k) =>
                   row(
                     labels[k],
-                    (f) => f.open && <Fill order={f.open.orders[k]} side="buy" t={t} />,
+                    (f) =>
+                      f.open && (
+                        <Fill
+                          order={f.open.orders[k]}
+                          side={f.open.orders[k].side ?? 'buy'}
+                          t={t}
+                        />
+                      ),
                   ),
                 )}
               </>
             )}
-            {stage(t('Dec 4 · 16:00 close', '12 月 4 日 · 16:00 收盘'), 'close')}
+            {stage(
+              daily
+                ? r.tradeDay + t(' · close', ' · 收盘')
+                : t('Dec 4 · 16:00 close', '12 月 4 日 · 16:00 收盘'),
+              'close',
+            )}
             {has('close') && (
               <>
                 {row(
@@ -134,24 +200,7 @@ function Review({ r, t }: { r: Recap; t: Text }) {
                       </>
                     ),
                 )}
-                {row(
-                  t('Buy & hold · net P&L', '一直持有 · 净盈亏'),
-                  (f) => f.close && dollars(f.close.accounts.market.net),
-                )}
-                {(['model', 'trend'] as const).map((k) =>
-                  row(
-                    labels[k] + t(' vs holding', '对比持有'),
-                    (f) =>
-                      f.close && (
-                        <>
-                          <b>{dollars(f.close.accounts[k].vsHold)}</b>
-                          <small>
-                            {t('Net P&L', '账户净盈亏')} {dollars(f.close.accounts[k].net)}
-                          </small>
-                        </>
-                      ),
-                  ),
-                )}
+                {!daily && outcomes}
               </>
             )}
           </tbody>
@@ -239,10 +288,12 @@ function Review({ r, t }: { r: Recap; t: Text }) {
           </>
         ) : (
           <p className="etf-note">
-            {t(
-              'The ETF move, position and trading-cost breakdown appears once both Dec 4 closing receipts arrive.',
-              '收到两只 ETF 的 12 月 4 日收盘回执后，这里会列出 ETF 涨跌、仓位和交易成本各贡献多少美元。',
-            )}
+            {daily
+              ? t('Waiting for both closing receipts.', '等待两组收盘回执。')
+              : t(
+                  'The ETF move, position and trading-cost breakdown appears once both Dec 4 closing receipts arrive.',
+                  '收到两只 ETF 的 12 月 4 日收盘回执后，这里会列出 ETF 涨跌、仓位和交易成本各贡献多少美元。',
+                )}
           </p>
         )}
       </section>

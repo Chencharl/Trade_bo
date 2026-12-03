@@ -46,11 +46,9 @@ def stamp(e):
     return {k: e[k] for k in ("marketAt", "recordedAt", "run")}
 
 
-def receipt_trades(report, opening):
+def receipt_trades(fills, opening):
     trades = []
-    for f in report["fills"]:
-        if f["date"] != TRADE_DAY:
-            continue
+    for f in fills:
         if (
             f["rule"] not in KEYS
             or f["side"] not in ("buy", "sell", "reinvest")
@@ -80,19 +78,7 @@ def receipt_trades(report, opening):
     return trades
 
 
-def fund_review(report, symbol):
-    protocol = PROTOCOLS[symbol]
-    if report["protocol"] != protocol:
-        raise ValueError("Wrong ledger or trading rules")
-    signal = event_at(report, SIGNAL_DAY, "close")
-    opening = event_at(report, TRADE_DAY, "open")
-    close = event_at(report, TRADE_DAY, "close")
-    original = receipt_trades(report, opening)
-    result = {"signal": None, "open": None, "close": None}
-    if not signal:
-        if opening or close:
-            raise ValueError("Missing signal receipt")
-        return result
+def signal_receipt(signal):
     saved = signal["signal"]
     if saved is not None and (
         not (0 <= saved["probability"] <= 1)
@@ -102,18 +88,46 @@ def fund_review(report, symbol):
     next_open = datetime.fromisoformat(signal["nextOpenAt"])
     on_time = (
         datetime.fromisoformat(signal["recordedAt"]).astimezone(NY).date().isoformat()
-        == SIGNAL_DAY
+        == signal["date"]
     )
-    if next_open != datetime(2026, 12, 4, 9, 30, tzinfo=NY) or on_time != (
-        saved is not None
+    if (
+        next_open.astimezone(NY).date().isoformat() <= signal["date"]
+        or on_time != (saved is not None)
+        or (
+            saved is not None
+            and datetime.fromisoformat(signal["recordedAt"]) >= next_open
+        )
     ):
         raise ValueError("Invalid signal publication time")
-    result["signal"] = dict(
+    return dict(
         **stamp(signal),
         nextOpenAt=signal["nextOpenAt"],
         probability=saved["probability"] if saved else None,
         targets={k: saved["targets"][k] for k in ("model", "trend")} if saved else None,
     )
+
+
+def fund_review(report, symbol):
+    protocol = PROTOCOLS[symbol]
+    if report["protocol"] != protocol:
+        raise ValueError("Wrong ledger or trading rules")
+    signal = event_at(report, SIGNAL_DAY, "close")
+    opening = event_at(report, TRADE_DAY, "open")
+    close = event_at(report, TRADE_DAY, "close")
+    original = receipt_trades(
+        (f for f in report["fills"] if f["date"] == TRADE_DAY), opening
+    )
+    result = {"signal": None, "open": None, "close": None}
+    if not signal:
+        if opening or close:
+            raise ValueError("Missing signal receipt")
+        return result
+    if datetime.fromisoformat(signal["nextOpenAt"]) != datetime(
+        2026, 12, 4, 9, 30, tzinfo=NY
+    ):
+        raise ValueError("Invalid launch open")
+    result["signal"] = signal_receipt(signal)
+    saved = signal["signal"]
     if not opening:
         if close:
             raise ValueError("Missing opening print")

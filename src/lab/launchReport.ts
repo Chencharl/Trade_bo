@@ -1,6 +1,8 @@
 import { keys, type SymbolName } from './forwardLedger'
 type Rule = (typeof keys)[number]
 export type Order = {
+  side?: 'buy' | 'sell' | 'reinvest' | null
+  heldShares?: number
   shares: number
   fillPrice: number | null
   commission: number
@@ -63,6 +65,10 @@ function valid(r: Recap) {
     r.capital !== 10000
   )
     return false
+  return validDay(r)
+}
+
+export function validDay(r: Recap) {
   for (const s of symbols) {
     const f = r.funds?.[s]
     if (!f || phases.some((p) => f[p] !== null && (!f[p] || !receipt(f[p]!)))) return false

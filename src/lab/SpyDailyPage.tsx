@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import LabHeader from './LabHeader'
+import SessionReviews from './SessionReviews'
 import LaunchRecap from './LaunchRecap'
 import EtfForward from './EtfForward'
 import SpyForward from './SpyForward'
@@ -390,10 +391,12 @@ export default function SpyDailyPage({
   forward = false,
   paired = false,
   launch = false,
+  reviews = false,
 }: {
   forward?: boolean
   paired?: boolean
   launch?: boolean
+  reviews?: boolean
 }) {
   const [zh, setZh] = useState(() => {
     try {
@@ -409,7 +412,7 @@ export default function SpyDailyPage({
     [err, setErr] = useState(false),
     [attempt, retry] = useState(0)
   useEffect(() => {
-    if (forward || paired || launch) return
+    if (forward || paired || launch || reviews) return
     const c = new AbortController()
     setErr(false)
     Promise.all(
@@ -438,7 +441,7 @@ export default function SpyDailyPage({
         if (!c.signal.aborted) setErr(true)
       })
     return () => c.abort()
-  }, [attempt, forward, paired, launch])
+  }, [attempt, forward, paired, launch, reviews])
   return (
     <div className="atlas-app lab-app" lang={zh ? 'zh-CN' : 'en'}>
       <LabHeader />
@@ -449,6 +452,9 @@ export default function SpyDailyPage({
             <a href="#lab">{t('Historical test', '历史回测')}</a>
           ) : (
             <a href="#lab-forward">{t('Forward test', '前向测试')}</a>
+          )}
+          {!reviews && (
+            <a href="#lab-etf-reviews">{t('Daily & weekly reviews', '每日与每周复盘')}</a>
           )}
           {paired && <a href="#lab-etf-launch">{t('Dec 3–4 recap', '12 月 3–4 日复盘')}</a>}
           {!paired && <a href="#lab-etfs">{t('SPY vs VTI', 'SPY 与 VTI')}</a>}
@@ -468,7 +474,9 @@ export default function SpyDailyPage({
             {zh ? 'English' : '中文'}
           </button>
         </div>
-        {launch ? (
+        {reviews ? (
+          <SessionReviews t={t} />
+        ) : launch ? (
           <LaunchRecap t={t} />
         ) : paired ? (
           <EtfForward t={t} />

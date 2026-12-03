@@ -154,3 +154,56 @@
 .launch-recap .launch-bridge td:last-child {
   background: transparent;
 }
+.review-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 22px;
+  margin: 12px 0;
+}
+.review-filters label {
+  display: grid;
+  gap: 4px;
+  color: #405772;
+  font-size: 13px;
+}
+.review-filters select {
+  color: #203955;
+  max-width: 100%;
+  padding: 6px;
+  font: inherit;
+  background: white;
+  border: 1px solid #a5b5c8;
+  border-radius: 4px;
+}
+.review-dates {
+  border-bottom: 1px solid var(--lab-line);
+  padding-bottom: 14px;
+}
+.weekly-review .etf-head h3 {
+  margin: 0;
+}
+.weekly-review table th:first-child {
+  width: 19%;
+}
+.weekly-review .week-total {
+  font-weight: 700;
+  background: #eaf0f6;
+}
+.weekly-review [aria-current='date'] {
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+}
+.session-reviews .weekly-review th,
+.session-reviews .weekly-review td {
+  font-variant-numeric: tabular-nums;
+}
+.review-jump {
+  color: #31577a;
+  background: transparent;
+  border: 0;
+  padding: 6px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

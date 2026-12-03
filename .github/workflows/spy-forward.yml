@@ -75,7 +75,7 @@ jobs:
 
   recap:
     needs: record
-    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs.record.outputs.recap_final != 'true' }}
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -89,7 +89,12 @@ jobs:
           ref: forward-data
           path: .forward-data
           persist-credentials: false
+      - name: Publish daily and weekly reviews
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/etf_session_reviews.py .forward-data --publish
       - name: Update the dated recap from the published ledgers
+        if: needs.record.outputs.recap_final != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/etf_launch_recap.py .forward-data --publish

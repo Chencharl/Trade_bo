@@ -60,3 +60,38 @@ Their sum equals the strategy's closing wealth minus $10,000. The bridge subtrac
 ![Opening-day recap in a test with generated prices and opposite positions.](etf-launch-example.png)
 
 To reproduce, check out the data branch in a separate directory and run `python3 scripts/etf_launch_recap.py /path/to/forward-data` from the code checkout. The command reads the two recorded ledgers and prints the JSON report. The output contains only the dated phases, so later signals and account marks leave it unchanged.
+
+## Daily and weekly reviews
+
+[Open a trading day](https://chencharl.github.io/Trade_bo/#lab-etf-reviews) or [reopen December 4](https://chencharl.github.io/Trade_bo/?date=2026-12-04#lab-etf-reviews). Six simulated accounts start with $10,000 each at the common December 4 open. Shares, cash and unpaid dividends carry into each subsequent session. Pick a week and date to see the prior trading day's actual signal time, the opening order and the closing dollar gain or loss against holding that fund. The original ledger fills are available below the matched-account table.
+
+### From one close to the next
+
+The ETF ledgers supply the exchange calendar and timestamps in New York time, including holidays and early closes. The archive accepts the preceding close's recorded target for its designated next open. A missed signal is marked in the daily review and the previous target carries forward. Dates can appear with just a signal or an opening receipt. A closing result requires that fund's closing receipt.
+
+For each account, let `q0` and `q1` be shares before and after the opening trade. Using the previous close `P`, today's open `O`, close `C` and ex-dividend amount per share `D`, its gross dollar gain is `q0 × (O − P + D) + q1 × (C − O)`. The first position starts at zero shares. The frozen simulator credits dividends to the prior holder on the ex-date and can reinvest at the first available open after the payable date. Each order uses 1 bp commission on fill value and 2 bp adverse slippage on opening value. A trade-free session has zero trading cost.
+
+| Dollar contribution | Daily calculation                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| ETF move            | Gross gain on the matched buy-and-hold shares, including dividends                         |
+| Position            | Strategy gross gain minus buy-and-hold gross gain                                          |
+| Costs               | Negative commission and slippage paid that day                                             |
+| Net                 | Change in the account's closing wealth, checked against the sum of the three contributions |
+| Against own ETF     | Strategy net gain minus the same fund’s buy-and-hold net gain                              |
+
+### Reading a week
+
+The weekly total adds unrounded daily dollars for dates with **both** closing receipts in the selected Monday–Friday week. Each row opens that day's receipts. Sort by absolute contribution to see which dates moved the total most in either direction. The VTI minus SPY view subtracts SPY from VTI for the selected strategy. In either own-fund view, subtracting the holding account cancels the common ETF contribution, leaving the effects of position and costs. Dollar totals add across days because each account carries its balance. Displayed cents may differ from an unrounded sum by a cent.
+
+![Weekly comparison with generated prices and signals for three trading days.](etf-week-example.png)
+
+### Reproduction and updates
+
+After the scheduled collector checks both ETFs, GitHub Actions builds the week files from the published ledgers and publishes the date index last. Each index entry names the exact Git blob for one week. An open browser refreshes the index every five minutes and when brought back into view. Collection runs on GitHub even when the browser is closed.
+
+To reproduce a particular publication, check out its `forward-data` commit in a separate directory and run the following from the code checkout. The output includes the weekly files and their index. The daily, weekly and index formats are versioned separately as `etf-session-1`, `etf-week-1` and `etf-review-index-1`. Published phases are checked before each update.
+
+```sh
+python3 scripts/etf_session_reviews.py /path/to/forward-data --output /tmp/tradebo-reviews
+diff -r /path/to/forward-data/reviews /tmp/tradebo-reviews
+```
