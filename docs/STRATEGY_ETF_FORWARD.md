@@ -36,3 +36,27 @@ python scripts/spy_forward.py spy.json --verify-only
 python -m unittest discover -s tests -p 'test_spy_forward*.py'
 node --import tsx --test tests/etf-comparison.test.ts
 ```
+
+## December 3–4 opening-day review
+
+[Open the dated review](https://chencharl.github.io/Trade_bo/#lab-etf-launch) · [Archived JSON](https://raw.githubusercontent.com/Chencharl/Trade_bo/forward-data/recap-2026-12-04.json)
+
+The review follows the December 3, 2026 close signal, the December 4 open and that day's close, all in New York time. GitHub Actions reads both published ledgers after the collectors finish. Each fund can advance independently. Where a receipt is pending, the corresponding result stays blank. A documented missed signal leaves the fresh active account in cash. An on-time signal can authorize an opening fill even if the opening print arrives late. Subsequent sessions cannot revise this dated review. The browser checks every five minutes and when reopened. After both closes have been archived, the workflow skips the recap job and the page can be read later from the same link.
+
+The opening table reconstructs the six shared-start accounts from $10,000 each using the frozen simulator and each fund's observed open. It shows fractional shares, fill price, commission and adverse slippage. A disclosure below the table shows the original ledger fills on that date. The older SPY account may carry shares through an opening where its fresh comparison account buys. The closing table shows net dollar P&L and the dollar lead or shortfall against holding the same ETF. All six accounts enter from cash, so overnight price changes and distributions going ex at the first open do not enter the first-day return.
+
+### Dollar attribution
+
+For each fund, let `m` be its December 4 closing price minus its opening price, `h` the shares bought by its matched buy-and-hold account, and `q` the shares bought by the strategy. The three contributions under `etf-launch-recap-1` are:
+
+| Contribution        | Dollars per account                                                          |
+| ------------------- | ---------------------------------------------------------------------------- |
+| ETF price move      | `h × m`, the intraday price gain or loss on the baseline's shares            |
+| Position vs holding | `(q − h) × m`, the effect of holding a different quantity                    |
+| Trading costs       | Negative commission minus the adverse fill-price impact on the shares traded |
+
+Their sum equals the strategy's closing wealth minus $10,000. The bridge subtracts SPY's contribution from VTI's for each row. Its first three rows add to the difference in net P&L for the same strategy. Subtracting the buy-and-hold P&L difference gives the difference in the strategies' own-fund excess P&L. The scenario is descriptive; one session cannot establish a timing advantage.
+
+![Opening-day recap in a test with generated prices and opposite positions.](etf-launch-example.png)
+
+To reproduce, check out the data branch in a separate directory and run `python3 scripts/etf_launch_recap.py /path/to/forward-data` from the code checkout. The command reads the two recorded ledgers and prints the JSON report. The output contains only the dated phases, so later signals and account marks leave it unchanged.

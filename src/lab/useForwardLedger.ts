@@ -1,22 +1,26 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { loadForwardLedger, type ForwardReport, type SymbolName } from './forwardLedger'
 
-export function useForwardLedger(symbol: SymbolName) {
-  const [data, setData] = useState<ForwardReport | null>(null),
+export function usePublicSnapshot<T>(
+  read: (signal: AbortSignal) => Promise<T>,
+  rank: (data: T) => number,
+  isFinal?: (data: T) => boolean,
+) {
+  const [data, setData] = useState<T | null>(null),
     [error, setError] = useState(false),
     [attempt, retry] = useState(0)
   useEffect(() => {
     const c = new AbortController()
     let loading = false
+    let complete = false
     const load = async () => {
-      if (loading) return
+      if (loading || complete) return
       loading = true
       try {
-        const r = await loadForwardLedger(c.signal, symbol)
+        const r = await read(c.signal)
         if (!c.signal.aborted) {
-          setData((previous) =>
-            previous && previous.events.length > r.events.length ? previous : r,
-          )
+          complete = Boolean(isFinal?.(r))
+          setData((previous) => (previous && rank(previous) > rank(r) ? previous : r))
           setError(false)
         }
       } catch {
@@ -36,6 +40,12 @@ export function useForwardLedger(symbol: SymbolName) {
       document.removeEventListener('visibilitychange', onVisible)
       window.clearInterval(timer)
     }
-  }, [attempt, symbol])
+  }, [attempt, read, rank, isFinal])
   return { data, error, retry: () => retry((n) => n + 1) }
+}
+
+const eventCount = (r: ForwardReport) => r.events.length
+export function useForwardLedger(symbol: SymbolName) {
+  const read = useCallback((signal: AbortSignal) => loadForwardLedger(signal, symbol), [symbol])
+  return usePublicSnapshot(read, eventCount)
 }

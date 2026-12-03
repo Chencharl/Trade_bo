@@ -6,7 +6,7 @@ I built TradeBo to study one question: when a strategy sells to avoid a loss, do
 
 Three simulated accounts start with $10,000 each. One follows the frozen model, one follows the monthly trend filter, and one holds SPY. Starting November 30, 2026, TradeBo publishes each signal after the New York close and prices any resulting order at the next regular open. The [December 3 opening review](https://chencharl.github.io/Trade_bo/?opening=2026-12-03#lab-forward) shows what each account traded and how much of its lead or shortfall came from overnight prices and trading costs. [Forward-test rules and public receipts](docs/STRATEGY_SPY_FORWARD.md)
 
-The separate VTI test uses the same frozen rules on VTI prices. From the December 4, 2026 open, compare both funds over the same days and see how each strategy did against holding its own ETF. [Comparison rules](docs/STRATEGY_ETF_FORWARD.md)
+The separate VTI test uses the same frozen rules on VTI prices. The [December 3–4 opening-day review](https://chencharl.github.io/Trade_bo/#lab-etf-launch) follows both signals through the next open and shows how much of the closing gap came from the funds’ moves, the positions and trading costs. [Comparison rules](docs/STRATEGY_ETF_FORWARD.md)
 
 ## What happened with SPY?
 

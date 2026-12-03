@@ -9,7 +9,7 @@ import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from subprocess import SubprocessError
+from subprocess import CalledProcessError, SubprocessError
 from spy_forward import guard, run
 from spy_forward_ops import LEDGERS, REPO, gh
 
@@ -69,26 +69,43 @@ def publish(path, before, symbol="SPY"):
     report, previous = json.loads(data), json.loads(old)
     run(path, verify_only=True, symbol=symbol)
     public_fields(report)
-    endpoint = f"repos/{REPO}/contents/{LEDGERS[symbol]}"
-    payload = dict(
-        branch="forward-data",
-        sha=git_blob(old),
-        content=base64.b64encode(data).decode(),
-        message=f"Record {symbol} forward observations for run "
-        + os.environ["GITHUB_RUN_ID"],
+    publish_snapshot(
+        LEDGERS[symbol],
+        data,
+        old,
+        f"Record {symbol} forward observations for run " + os.environ["GITHUB_RUN_ID"],
+        lambda: guard(previous, report, datetime.now(timezone.utc)),
     )
+
+
+def publish_snapshot(filename, data, old, message, before_write=None):
+    endpoint = f"repos/{REPO}/contents/{filename}"
+    previous_sha = git_blob(old) if old is not None else None
+    payload = dict(
+        branch="forward-data", content=base64.b64encode(data).decode(), message=message
+    )
+    if previous_sha:
+        payload["sha"] = previous_sha
     for delay in (0, 12, 35):
         if delay:
             time.sleep(delay)
         try:
-            actual = gh("api", endpoint + "?ref=forward-data", "--jq", ".sha").strip()
+            try:
+                actual = gh(
+                    "api", endpoint + "?ref=forward-data", "--jq", ".sha"
+                ).strip()
+            except CalledProcessError as error:
+                if previous_sha is not None or "HTTP 404" not in (error.stderr or ""):
+                    raise
+                actual = None
             if actual == git_blob(data):
                 return
-            if actual != payload["sha"]:
+            if actual != previous_sha:
                 raise ValueError(
                     "Another receipt was published; preserve the newer ledger"
                 )
-            guard(previous, report, datetime.now(timezone.utc))
+            if before_write:
+                before_write()
             gh(
                 "api",
                 "--method",

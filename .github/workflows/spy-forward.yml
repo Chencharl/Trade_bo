@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   record:
+    outputs:
+      recap_final: ${{ steps.recap_state.outputs.final }}
     if: github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
@@ -40,6 +42,13 @@ jobs:
           ref: forward-data
           path: .forward-data
           persist-credentials: false
+      - name: Check whether the dated recap is complete
+        id: recap_state
+        run: |
+          archive=.forward-data/recap-2026-12-04.json
+          if [[ -f "$archive" ]] && jq -e '.version == "etf-launch-recap-1" and (.difference | type == "object") and .funds.SPY.close != null and .funds.VTI.close != null' "$archive" >/dev/null; then
+            echo "final=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -63,6 +72,27 @@ jobs:
         run: python scripts/spy_forward_publish.py "$LEDGER" "$RUNNER_TEMP/previous.json" --symbol "$SYMBOL"
       - name: Attach the verified opening balances and costs
         run: cat "$RUNNER_TEMP/opening-review.md" >> "$GITHUB_STEP_SUMMARY"
+
+  recap:
+    needs: record
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs.record.outputs.recap_final != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: forward-data
+          path: .forward-data
+          persist-credentials: false
+      - name: Update the dated recap from the published ledgers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/etf_launch_recap.py .forward-data --publish
 
   alerts:
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' }}

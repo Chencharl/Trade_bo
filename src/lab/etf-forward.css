@@ -115,3 +115,42 @@
     gap: 12px;
   }
 }
+.launch-book details {
+  margin-top: 16px;
+  font-size: 14px;
+}
+.launch-book summary {
+  cursor: pointer;
+  color: #31577a;
+}
+.launch-book .launch-stage {
+  background: #eaf0f6;
+}
+.etf-pair .launch-book table td {
+  background: transparent;
+}
+.launch-book .launch-stage :is(th, td) {
+  color: #294460;
+}
+.launch-stage th {
+  border-left: 3px solid #708eac;
+}
+.launch-book .launch-stage small,
+.launch-book td small {
+  margin-top: 3px;
+  font: inherit;
+  font-size: 12px;
+}
+.launch-recap .etf-score table :is(th, td) {
+  overflow-wrap: anywhere;
+}
+.launch-bridge h3 {
+  margin: 0 0 12px;
+}
+.launch-bridge .launch-total {
+  border-top: 2px solid #758ea7;
+  font-weight: 700;
+}
+.launch-recap .launch-bridge td:last-child {
+  background: transparent;
+}
