@@ -1,4 +1,4 @@
-"""Append time-stamped, prospective SPY observations and derive the three frozen accounts."""
+"""Append time-stamped, prospective ETF observations and derive the three frozen accounts."""
 
 import argparse
 import json
@@ -44,17 +44,32 @@ LOCK = dict(
 )
 
 
-def locked_inputs():
+VTI_LOCK = dict(
+    LOCK,
+    version="vti-forward-1",
+    symbol="VTI",
+    firstSignal="2026-12-03",
+    firstOpen="2026-12-04",
+    reviewThrough="2027-12-03",
+    baseClose=364.510010,
+    baseSession="2026-12-02",
+    seedHash="76a79c149de595998048ba4510e4e1b794d36c80cd930691c97aefe93ec28ed0",
+)
+PROTOCOLS = {"SPY": LOCK, "VTI": VTI_LOCK}
+
+
+def locked_inputs(lock=LOCK):
+    seed_file = ROOT / "research/vti-forward-seed.json" if lock == VTI_LOCK else SEED
     for p, k in (
         (MODEL, "modelHash"),
-        (SEED, "seedHash"),
+        (seed_file, "seedHash"),
         (ROOT / "scripts/spy_study.py", "simulatorHash"),
         (ROOT / "scripts/spy_attribution.py", "attributionHash"),
     ):
-        if digest(p) != LOCK[k]:
+        if digest(p) != lock[k]:
             raise ValueError("Frozen input changed: " + p.name)
-    seed = json.loads(SEED.read_bytes())
-    if seed["anchor"] != LOCK["baseClose"]:
+    seed = json.loads(seed_file.read_bytes())
+    if seed["anchor"] != lock["baseClose"]:
         raise ValueError("Opening index anchor changed")
     return seed, json.loads(MODEL.read_bytes())["model"]
 
@@ -63,9 +78,9 @@ def iso(dt):
     return dt.astimezone(UTC).isoformat(timespec="seconds")
 
 
-def next_phase(cal, last):
+def next_phase(cal, last, lock=LOCK):
     if not last:
-        return FIRST, "open"
+        return lock["firstSignal"], "open"
     if last["phase"] == "open":
         return last["date"], "close"
     return str(cal.next_session(last["date"]).date()), "open"
@@ -77,15 +92,15 @@ def market_time(cal, day, phase):
     ).to_pydatetime()
 
 
-def due(cal, events, now):
-    day, phase = next_phase(cal, events[-1] if events else None)
+def due(cal, events, now, lock=LOCK):
+    day, phase = next_phase(cal, events[-1] if events else None, lock)
     todo = []
     while True:
         stamp = market_time(cal, day, phase)
         if now < stamp + timedelta(minutes=20):
             return todo
         todo.append((day, phase, stamp))
-        day, phase = next_phase(cal, {"date": day, "phase": phase})
+        day, phase = next_phase(cal, {"date": day, "phase": phase}, lock)
 
 
 def observed_rows(events):
@@ -115,7 +130,7 @@ def signal_arrays(seed, model, events, next_day):
     return x[n:], predict(model, x[n:]), trend[n + 1 :]
 
 
-def decision(seed, model, events, next_day):
+def decision(seed, model, events, next_day, lock=LOCK):
     features, probs, trend = signal_arrays(seed, model, events, next_day)
     prob = float(probs[-1])
     if not math.isfinite(prob):
@@ -124,20 +139,20 @@ def decision(seed, model, events, next_day):
         features=features[-1].tolist(),
         probability=prob,
         targets=dict(
-            model=int(prob >= LOCK["threshold"]), trend=int(trend[-1]), market=1
+            model=int(prob >= lock["threshold"]), trend=int(trend[-1]), market=1
         ),
     )
 
 
-def append_events(cal, existing, todo, bars, source, now, run, seed, model):
+def append_events(cal, existing, todo, bars, source, now, run, seed, model, lock=LOCK):
     events = list(existing)
     for day, phase, clock in todo:
-        if (day, phase) != next_phase(cal, events[-1] if events else None):
+        if (day, phase) != next_phase(cal, events[-1] if events else None, lock):
             raise ValueError("Out-of-order market event")
         if now < clock + timedelta(minutes=20) or datetime.fromisoformat(
             source["quoteThrough"]
         ) < clock - timedelta(seconds=90):
-            raise ValueError("SPY feed has not reached the required session phase")
+            raise ValueError("Price feed has not reached the required session phase")
         d, op, cl, div, pay = bars[day]
         price = op if phase == "open" else cl
         if d != day or price is None or not math.isfinite(price) or price <= 0:
@@ -164,14 +179,14 @@ def append_events(cal, existing, todo, bars, source, now, run, seed, model):
             next_day = str(cal.next_session(day).date())
             event["nextOpenAt"] = iso(market_time(cal, next_day, "open"))
             event["signal"] = (
-                decision(seed, model, events, next_day)
+                decision(seed, model, events, next_day, lock)
                 if now.astimezone(NY).date().isoformat() == day
                 else None
             )
     return events
 
 
-def summarize(events):
+def summarize(events, lock=LOCK):
     bars = observed_rows(events)
     metrics = {k: dict(ending=CAPITAL, net=0, fees=0, target=0) for k in KEYS}
     receipts = []
@@ -185,7 +200,7 @@ def summarize(events):
         prior = closes[i - 1] if i else None
         for k in KEYS:
             if k == "market":
-                target = int(e["date"] >= ENTRY)
+                target = int(e["date"] >= lock["firstOpen"])
             elif prior and prior["signal"]:
                 if (
                     prior["nextOpenAt"] != e["marketAt"]
@@ -198,7 +213,7 @@ def summarize(events):
             else:
                 target = positions[k][-1] if i else 0
             positions[k].append(target)
-    rows = [("2026-11-27", 100, 100, 0, "")] + bars
+    rows = [(lock.get("baseSession", "2026-11-27"), 100, 100, 0, "")] + bars
     windows = {}
     marks = {}
     for k in KEYS:
@@ -223,9 +238,9 @@ def summarize(events):
                     side=o["side"],
                     commission=o["commission"],
                     slippage=o["slippage"],
-                    openPrice=o["open"] * LOCK["baseClose"] / 100,
-                    fillPrice=o["fill"] * LOCK["baseClose"] / 100,
-                    shares=o["quantity"] * 100 / LOCK["baseClose"],
+                    openPrice=o["open"] * lock["baseClose"] / 100,
+                    fillPrice=o["fill"] * lock["baseClose"] / 100,
+                    shares=o["quantity"] * 100 / lock["baseClose"],
                     notional=o["fill"] * o["quantity"],
                 )
             )
@@ -252,23 +267,23 @@ def summarize(events):
     )
 
 
-def report(cal, events, activation=None):
-    day, phase = next_phase(cal, events[-1] if events else None)
+def report(cal, events, activation=None, lock=LOCK):
+    day, phase = next_phase(cal, events[-1] if events else None, lock)
     return dict(
-        protocol=LOCK,
+        protocol=lock,
         activation=activation,
         events=events,
         nextObservation=iso(market_time(cal, day, phase) + timedelta(minutes=20)),
-        **summarize(events),
+        **summarize(events, lock),
     )
 
 
-def verify(cal, stored, seed, model):
-    if stored["protocol"] != LOCK:
+def verify(cal, stored, seed, model, lock=LOCK):
+    if stored["protocol"] != lock:
         raise ValueError("Forward protocol mismatch")
     previous = None
     for e in stored["events"]:
-        day, phase = next_phase(cal, previous)
+        day, phase = next_phase(cal, previous, lock)
         clock = market_time(cal, day, phase)
         recorded = datetime.fromisoformat(e["recordedAt"])
         if (
@@ -278,7 +293,7 @@ def verify(cal, stored, seed, model):
         ):
             raise ValueError("Invalid event chronology")
         if not math.isfinite(e["level"]) or e["level"] <= 0:
-            raise ValueError("Invalid recorded SPY level")
+            raise ValueError("Invalid recorded ETF level")
         if phase == "open" and (
             not math.isfinite(e["distribution"])
             or e["distribution"] < 0
@@ -310,7 +325,7 @@ def verify(cal, stored, seed, model):
                 "targets"
             ] != dict(model=int(prob[i] >= 0.5), trend=int(trend[i]), market=1):
                 raise ValueError("Recorded signal disagrees with frozen inputs")
-    if stored != report(cal, stored["events"], stored["activation"]):
+    if stored != report(cal, stored["events"], stored["activation"], lock):
         raise ValueError("Ledger and published accounts disagree")
 
 
@@ -334,29 +349,30 @@ def guard(previous, updated, now):
             raise ValueError("Signal missed its publication deadline")
 
 
-def run(path, probe=False, verify_only=False):
+def run(path, probe=False, verify_only=False, symbol="SPY"):
     from exchange_calendars import get_calendar
 
     start = datetime.now(UTC)
     cal = get_calendar(
         "XNYS", start="2026-11-01", end=str((start + timedelta(days=45)).date())
     )
-    seed, model = locked_inputs()
+    lock = PROTOCOLS[symbol]
+    seed, model = locked_inputs(lock)
     stored = json.loads(path.read_bytes())
-    verify(cal, stored, seed, model)
+    verify(cal, stored, seed, model, lock)
     if verify_only:
         print(
             "Verified", len(stored["events"]), "observations and all three portfolios"
         )
         return
-    tasks = due(cal, stored["events"], start)
+    tasks = due(cal, stored["events"], start, lock)
     if not tasks:
         if probe or not stored["activation"]:
             day = cal.date_to_session(start.astimezone(NY).date(), direction="previous")
             if start < cal.session_close(day) + timedelta(minutes=20):
                 day = cal.previous_session(day)
             dates = [str(day.date())]
-            _, source = market(dates[0], dates[0], dates)
+            _, source = market(dates[0], dates[0], dates, symbol)
             if not stored["activation"]:
                 activation = dict(
                     recordedAt=iso(datetime.now(UTC)),
@@ -364,12 +380,12 @@ def run(path, probe=False, verify_only=False):
                     source=source,
                     run=os.environ.get("GITHUB_RUN_ID"),
                 )
-                save_atomic(path, report(cal, stored["events"], activation))
+                save_atomic(path, report(cal, stored["events"], activation, lock))
             print("Source probe passed for", dates[0])
         print("No observation due. Next check after", stored["nextObservation"])
         return
     dates = list(dict.fromkeys(d for d, _, _ in tasks))
-    bars, source = market(dates[0], dates[-1], dates)
+    bars, source = market(dates[0], dates[-1], dates, symbol)
     events = append_events(
         cal,
         stored["events"],
@@ -380,9 +396,10 @@ def run(path, probe=False, verify_only=False):
         os.environ.get("GITHUB_RUN_ID"),
         seed,
         model,
+        lock,
     )
-    updated = report(cal, events, stored["activation"])
-    verify(cal, updated, seed, model)
+    updated = report(cal, events, stored["activation"], lock)
+    verify(cal, updated, seed, model, lock)
     save_atomic(path, updated)
     print("Appended", len(tasks), "observations through", events[-1]["marketAt"])
 
@@ -390,6 +407,7 @@ def run(path, probe=False, verify_only=False):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("ledger", type=Path)
+    p.add_argument("--symbol", choices=PROTOCOLS, default="SPY")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--probe", action="store_true")
     mode.add_argument(
@@ -410,4 +428,4 @@ if __name__ == "__main__":
             datetime.now(UTC),
         )
     else:
-        run(args.ledger, args.probe, args.verify_only)
+        run(args.ledger, args.probe, args.verify_only, args.symbol)

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from subprocess import SubprocessError
 from spy_forward import guard, run
-from spy_forward_ops import REPO, gh
+from spy_forward_ops import LEDGERS, REPO, gh
 
 
 def source(receipt):
@@ -61,20 +61,20 @@ def git_blob(data):
     return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
 
 
-def publish(path, before):
+def publish(path, before, symbol="SPY"):
     data, old = path.read_bytes(), before.read_bytes()
     if data == old:
         print("No new receipts")
         return
     report, previous = json.loads(data), json.loads(old)
-    run(path, verify_only=True)
+    run(path, verify_only=True, symbol=symbol)
     public_fields(report)
-    endpoint = f"repos/{REPO}/contents/ledger.json"
+    endpoint = f"repos/{REPO}/contents/{LEDGERS[symbol]}"
     payload = dict(
         branch="forward-data",
         sha=git_blob(old),
         content=base64.b64encode(data).decode(),
-        message="Record SPY forward observations for run "
+        message=f"Record {symbol} forward observations for run "
         + os.environ["GITHUB_RUN_ID"],
     )
     for delay in (0, 12, 35):
@@ -109,8 +109,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("ledger", type=Path)
     p.add_argument("previous", type=Path)
+    p.add_argument("--symbol", choices=LEDGERS, default="SPY")
     args = p.parse_args()
     try:
-        publish(args.ledger, args.previous)
+        publish(args.ledger, args.previous, args.symbol)
     except Exception as error:
         raise SystemExit("Publication failed (" + type(error).__name__ + ").") from None

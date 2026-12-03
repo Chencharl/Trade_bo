@@ -32,22 +32,27 @@ def check(r):
     scale = p["baseClose"] / 100
     op = e["level"] * scale
     prev_px = prior["level"] * scale if prior else op
-    previous = summarize(events[:idx])["accounts"]
+    previous = summarize(events[:idx], p)["accounts"]
     day = e["date"]
     stamp = (
         datetime.fromisoformat(e["recordedAt"])
         .astimezone(NY)
         .strftime("%Y-%m-%d %H:%M:%S ET")
     )
+    symbol = p.get("symbol", "SPY")
     lines = [
-        f"## SPY opening check · {day} (ET)",
+        f"## {symbol} opening check · {day} (ET)",
         "",
-        f"SPY opened at ${op:,.2f}. Opening price recorded {stamp}.",
+        f"{symbol} opened at ${op:,.2f}. Opening price recorded {stamp}.",
         "",
         "| Account | Simulated trade | Commission | Slippage | Net opening balance |",
         "| --- | --- | ---: | ---: | ---: |",
     ]
-    labels = {"model": "Neural model", "trend": "Trend filter", "market": "Hold SPY"}
+    labels = {
+        "model": "Neural model",
+        "trend": "Trend filter",
+        "market": "Hold " + symbol,
+    }
     balances = {}
     opening_parts = {}
     for k in KEYS:
@@ -105,14 +110,15 @@ def check(r):
         )
     lines += [
         "",
-        "Model minus trend at the open: ${:+,.2f}. Model minus holding SPY: ${:+,.2f}.".format(
+        "Model minus trend at the open: ${:+,.2f}. Model minus holding {symbol}: ${:+,.2f}.".format(
             balances["model"] - balances["trend"],
             balances["model"] - balances["market"],
+            symbol=symbol,
         ),
     ]
     lines += [
         "",
-        "| Versus holding SPY | Prior close gap | Overnight price | Dividend | Commission | Slippage | Net opening gap |",
+        f"| Versus holding {symbol} | Prior close gap | Overnight price | Dividend | Commission | Slippage | Net opening gap |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for k in ("model", "trend"):

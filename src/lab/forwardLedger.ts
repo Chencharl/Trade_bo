@@ -1,6 +1,8 @@
 import type { Text } from './spyDaily'
 export const ledger =
   'https://raw.githubusercontent.com/Chencharl/Trade_bo/forward-data/ledger.json'
+export type SymbolName = 'SPY' | 'VTI'
+export const vtiLedger = ledger.replace('ledger.json', 'vti.json')
 export const repo = 'https://github.com/Chencharl/Trade_bo'
 export const keys = ['model', 'trend', 'market'] as const
 type Key = (typeof keys)[number]
@@ -8,7 +10,7 @@ type Timestamp = { date: string; marketAt: string; recordedAt: string; run: stri
 type Signal = { targets: Record<Key, number>; probability: number }
 type Event = Timestamp & { level: number } & (
     | { phase: 'close'; signal: Signal | null; nextOpenAt: string }
-    | { phase: 'open'; distribution: number }
+    | { phase: 'open'; distribution: number; payable?: string }
   )
 export type Close = Extract<Event, { phase: 'close' }>
 type Fill = Timestamp & {
@@ -33,6 +35,8 @@ export type Episode = {
 export type ForwardReport = {
   protocol: {
     version: string
+    symbol?: string
+    threshold?: number
     firstSignal: string
     firstOpen: string
     reviewThrough: string
@@ -84,7 +88,15 @@ function readableEvent(e: Event) {
     e.date !== e.marketAt.slice(0, 10)
   )
     return false
-  if (e.phase === 'open') return Number.isFinite(e.distribution) && e.distribution >= 0
+  if (e.phase === 'open')
+    return (
+      Number.isFinite(e.distribution) &&
+      e.distribution >= 0 &&
+      (!e.distribution ||
+        (typeof e.payable === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(e.payable) &&
+          e.payable >= e.date))
+    )
   if (e.phase !== 'close' || !Number.isFinite(Date.parse(e.nextOpenAt))) return false
   return (
     e.signal === null ||
@@ -98,10 +110,18 @@ function readableEvent(e: Event) {
   )
 }
 
-async function reportAt(url: string, signal: AbortSignal): Promise<ForwardReport> {
+async function reportAt(url: string, signal: AbortSignal, etf: SymbolName): Promise<ForwardReport> {
   const r = (await read(url, signal)) as ForwardReport
   if (
-    r.protocol?.version !== 'spy-forward-1' ||
+    r.protocol?.version !== etf.toLowerCase() + '-forward-1' ||
+    (etf === 'VTI' &&
+      (r.protocol.symbol !== 'VTI' ||
+        r.protocol.firstSignal !== '2026-12-03' ||
+        r.protocol.firstOpen !== '2026-12-04')) ||
+    r.protocol.capital !== 10000 ||
+    r.protocol.feeBp !== 1 ||
+    r.protocol.slipBp !== 2 ||
+    r.protocol.threshold !== 0.5 ||
     r.protocol.modelHash !== '782089554c0bc852fe2727b6e3ca17b006684456633df2f772cac27ce5f0d2ca' ||
     !Number.isFinite(r.protocol.baseClose) ||
     !Number.isFinite(Date.parse(r.nextObservation)) ||
@@ -113,11 +133,15 @@ async function reportAt(url: string, signal: AbortSignal): Promise<ForwardReport
   return r
 }
 
-export async function loadForwardLedger(signal: AbortSignal): Promise<ForwardReport> {
+export async function loadForwardLedger(
+  signal: AbortSignal,
+  etf: SymbolName = 'SPY',
+): Promise<ForwardReport> {
   const minute = Math.floor(Date.now() / 60000)
   let primary: ForwardReport | undefined
   try {
-    primary = await reportAt(ledger + '?v=' + minute, signal)
+    const url = etf === 'SPY' ? ledger : vtiLedger
+    primary = await reportAt(url + '?v=' + minute, signal, etf)
     if (Date.now() < Date.parse(primary.nextObservation) + 3 * 60000) return primary
   } catch (error) {
     if (signal.aborted) throw error
@@ -129,8 +153,11 @@ export async function loadForwardLedger(signal: AbortSignal): Promise<ForwardRep
     if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha))
       throw new Error('Missing ledger revision')
     const canonical = await reportAt(
-      'https://raw.githubusercontent.com/Chencharl/Trade_bo/' + sha + '/ledger.json',
+      'https://raw.githubusercontent.com/Chencharl/Trade_bo/' +
+        sha +
+        (etf === 'SPY' ? '/ledger.json' : '/vti.json'),
       signal,
+      etf,
     )
     return primary && primary.events.length > canonical.events.length ? primary : canonical
   } catch (error) {

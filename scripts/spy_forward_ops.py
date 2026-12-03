@@ -32,12 +32,18 @@ def gh(*args, payload=None):
     ).stdout
 
 
-def read_public():
+LEDGERS = {"SPY": "ledger.json", "VTI": "vti.json"}
+
+
+def read_public(symbol="SPY"):
     data = gh(
-        "api", f"repos/{REPO}/contents/ledger.json?ref=forward-data", "--jq", ".content"
+        "api",
+        f"repos/{REPO}/contents/{LEDGERS[symbol]}?ref=forward-data",
+        "--jq",
+        ".content",
     )
     report = json.loads(base64.b64decode(data))
-    if report["protocol"]["version"] != "spy-forward-1":
+    if report["protocol"]["version"] != symbol.lower() + "-forward-1":
         raise ValueError("Unexpected protocol")
     return report
 
@@ -62,7 +68,7 @@ def incidents(report, now, failed=False):
     return result
 
 
-def notify(report, now, failed=False):
+def notify(report, now, failed=False, symbol="SPY"):
     items = incidents(report, now, failed)
     if not items:
         return
@@ -85,7 +91,7 @@ def notify(report, now, failed=False):
         if issue["author"] == {"login": "github-actions", "__typename": "Bot"}
     }
     for (day, phase, kind), reason in items.items():
-        title = f"SPY collection {kind} · {day} {phase}"
+        title = f"{symbol} collection {kind} · {day} {phase}"
         if title in known:
             continue
         body = (
@@ -112,7 +118,7 @@ def notify(report, now, failed=False):
         print("Issued receipt alert for", day, phase)
 
 
-def collect(path, probe=False):
+def collect(path, probe=False, symbol="SPY"):
     from spy_forward import run
 
     for attempt, delay in enumerate((0, 20, 60), start=1):
@@ -120,7 +126,7 @@ def collect(path, probe=False):
             time.sleep(delay)
         try:
             # Re-evaluate the exchange clock and re-read the previous atomic file.
-            run(path, probe)
+            run(path, probe, symbol=symbol)
             return
         except (
             OSError,
@@ -184,7 +190,15 @@ def watchdog(file):
     now = datetime.now(UTC)
     state = json.loads(file.read_text()) if file.exists() else {}
     try:
-        report = read_public()
+        reports = []
+        for symbol in LEDGERS:
+            try:
+                reports.append(read_public(symbol))
+            except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+                continue
+        if not reports:
+            raise ValueError("No readable public receipt")
+        report = min(reports, key=lambda r: r["nextObservation"])
         due = datetime.fromisoformat(report["nextObservation"])
         status = watch(
             report,
@@ -196,13 +210,13 @@ def watchdog(file):
             now >= due + timedelta(minutes=30)
             and state.get("notice") != due.isoformat()
         ):
-            desktop_notice("A SPY receipt is overdue. Check the forward ledger.")
+            desktop_notice("An ETF receipt is overdue. Check the forward ledger.")
             state["notice"] = due.isoformat()
         state.pop("failureAt", None)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
         if now.timestamp() - state.get("failureAt", 0) >= 3600:
             desktop_notice(
-                "The SPY backup collector could not reach GitHub. Check network and gh sign-in."
+                "The ETF backup collector could not reach GitHub. Check network and gh sign-in."
             )
             state["failureAt"] = now.timestamp()
         save_state(file, state)
@@ -218,16 +232,20 @@ if __name__ == "__main__":
     c = cmd.add_parser("collect")
     c.add_argument("ledger", type=Path)
     c.add_argument("--probe", action="store_true")
+    c.add_argument("--symbol", choices=LEDGERS, default="SPY")
     n = cmd.add_parser("notify")
+    n.add_argument("--symbol", choices=LEDGERS, default="SPY")
     n.add_argument("--failed", action="store_true")
     w = cmd.add_parser("watch")
     w.add_argument("state", type=Path)
     args = parser.parse_args()
     try:
         if args.cmd == "collect":
-            collect(args.ledger, args.probe)
+            collect(args.ledger, args.probe, args.symbol)
         elif args.cmd == "notify":
-            notify(read_public(), datetime.now(UTC), args.failed)
+            notify(
+                read_public(args.symbol), datetime.now(UTC), args.failed, args.symbol
+            )
         else:
             watchdog(args.state)
     except Exception as error:

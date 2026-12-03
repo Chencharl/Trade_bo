@@ -1,4 +1,4 @@
-name: SPY forward ledger
+name: ETF forward ledgers
 
 on:
   schedule:
@@ -18,6 +18,15 @@ concurrency:
 jobs:
   record:
     if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { symbol: SPY, file: ledger.json }
+          - { symbol: VTI, file: vti.json }
+    env:
+      SYMBOL: ${{ matrix.symbol }}
+      LEDGER: .forward-data/${{ matrix.file }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -42,22 +51,26 @@ jobs:
         env:
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          cp .forward-data/ledger.json "$RUNNER_TEMP/previous.json"
+          cp "$LEDGER" "$RUNNER_TEMP/previous.json"
           options=()
           if [[ "$MANUAL" == true ]]; then options+=(--probe); fi
-          python scripts/spy_forward_ops.py collect .forward-data/ledger.json "${options[@]}"
+          python scripts/spy_forward_ops.py collect "$LEDGER" --symbol "$SYMBOL" "${options[@]}"
       - name: Reconcile the latest opening against prior holdings
-        run: python scripts/spy_opening_check.py .forward-data/ledger.json > "$RUNNER_TEMP/opening-review.md"
+        run: python scripts/spy_opening_check.py "$LEDGER" > "$RUNNER_TEMP/opening-review.md"
       - name: Verify and publish new receipts
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/spy_forward_publish.py .forward-data/ledger.json "$RUNNER_TEMP/previous.json"
+        run: python scripts/spy_forward_publish.py "$LEDGER" "$RUNNER_TEMP/previous.json" --symbol "$SYMBOL"
       - name: Attach the verified opening balances and costs
         run: cat "$RUNNER_TEMP/opening-review.md" >> "$GITHUB_STEP_SUMMARY"
 
   alerts:
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' }}
     needs: record
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [SPY, VTI]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -70,8 +83,9 @@ jobs:
       - name: Notify the owner of missing or overdue receipts
         env:
           GH_TOKEN: ${{ github.token }}
+          SYMBOL: ${{ matrix.symbol }}
           RECORD_RESULT: ${{ needs.record.result }}
         run: |
           options=()
           if [[ "$RECORD_RESULT" != success ]]; then options+=(--failed); fi
-          python3 scripts/spy_forward_ops.py notify "${options[@]}"
+          python3 scripts/spy_forward_ops.py notify --symbol "$SYMBOL" "${options[@]}"

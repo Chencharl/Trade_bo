@@ -1,4 +1,4 @@
-"""Read unadjusted SPY regular-session bars and issuer ex/pay dates without an API key."""
+"""Read unadjusted ETF regular-session bars and issuer ex/pay dates without an API key."""
 
 import hashlib
 import io
@@ -21,7 +21,9 @@ def timestamp(day):
     )
 
 
-def quotes(first, last):
+def quotes(first, last, symbol="SPY"):
+    if symbol not in ("SPY", "VTI"):
+        raise ValueError("Unsupported instrument")
     params = urlencode(
         dict(
             period1=timestamp(first),
@@ -34,7 +36,8 @@ def quotes(first, last):
     for host in ("query1", "query2"):
         try:
             raw = get(
-                None, f"https://{host}.finance.yahoo.com/v8/finance/chart/SPY?{params}"
+                None,
+                f"https://{host}.finance.yahoo.com/v8/finance/chart/{symbol}?{params}",
             )
             return json.loads(raw)["chart"]["result"][0], hashlib.sha256(
                 raw
@@ -72,23 +75,49 @@ def distributions(content, first, last):
     return values
 
 
-def market(first, last, expected):
-    data, price_hash = quotes(first, last)
+VANGUARD_DISTRIBUTIONS = "https://advisors.vanguard.com/investments/products/api/funds/0970/pricing/distributions"
+
+
+def vti_distributions(content, first, last):
+    items = json.loads(content)
+    if not isinstance(items, list) or not items:
+        raise ValueError("Missing Vanguard distribution history")
+    payouts = {}
+    for item in items:
+        ex = date.fromisoformat(item["exDividendDate"]).isoformat()
+        if first <= ex <= last:
+            pay = date.fromisoformat(item["payableDate"]).isoformat()
+            amount = float(item["amount"])
+            if not math.isfinite(amount) or amount <= 0 or pay < ex:
+                raise ValueError("Invalid Vanguard distribution")
+            previous, previous_pay = payouts.get(ex, (0, pay))
+            if previous_pay != pay:
+                raise ValueError("Multiple payment dates for one ex-date")
+            payouts[ex] = (previous + amount, pay)
+    return payouts
+
+
+def market(first, last, expected, symbol="SPY"):
+    data, price_hash = quotes(first, last, symbol)
     meta = data["meta"]
     if (meta["symbol"], meta["currency"], meta["exchangeTimezoneName"]) != (
-        "SPY",
+        symbol,
         "USD",
         "America/New_York",
     ) or data.get("events", {}).get("splits"):
-        raise ValueError("Unexpected SPY instrument, timezone, currency or split")
-    issuer = get(None, ISSUER_URL)
-    payouts = distributions(issuer, first, last)
+        raise ValueError("Unexpected instrument, timezone, currency or split")
+    if symbol == "SPY":
+        issuer = get(None, ISSUER_URL)
+        payouts = distributions(issuer, first, last)
+    else:
+        issuer = get(None, VANGUARD_DISTRIBUTIONS)
+        payouts = vti_distributions(issuer, first, last)
     dates = [
         datetime.fromtimestamp(t, NY).date().isoformat() for t in data["timestamp"]
     ]
     if dates != expected:
         raise ValueError(
-            f"Expected SPY sessions {expected[:1]} through {expected[-1:]}, received {dates[:1]} through {dates[-1:]}"
+            f"Expected {symbol} sessions {expected[:1]} through {expected[-1:]}, received {dates[:1]} through {dates[-1:]}"
         )
     ex_dates = {
         datetime.fromtimestamp(e["date"], NY).date().isoformat()

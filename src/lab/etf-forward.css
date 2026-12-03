@@ -1,0 +1,117 @@
+.etf-pair {
+  color: #213853;
+}
+.etf-pair .spy-intro h2 span {
+  color: #7991a9;
+}
+.etf-score {
+  margin: 18px 0;
+  background: white;
+  border: 1px solid var(--lab-line);
+  padding: 18px 20px;
+  border-radius: 5px;
+}
+.etf-head,
+.etf-status h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+}
+.etf-head h2,
+.etf-status h3 {
+  margin: 0;
+}
+.etf-head span,
+.etf-note,
+.etf-status small,
+.etf-score [role='status'] {
+  color: #465f78;
+  font-size: 13px;
+}
+.etf-pair caption {
+  font-weight: 700;
+  text-align: left;
+  font-size: 17px;
+  margin: 18px 0 6px;
+}
+.etf-pair .etf-score table {
+  table-layout: fixed;
+  display: table;
+  white-space: normal;
+  width: 100%;
+}
+.etf-score th:first-child {
+  width: 32%;
+}
+.etf-score td small {
+  display: block;
+  color: #49647f;
+  font:
+    12px/1.45 'IBM Plex Mono',
+    monospace;
+}
+.etf-pair .etf-score td:last-child {
+  background: #eef3f9;
+}
+.etf-status {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.etf-status section {
+  border-top: 2px solid #5d7893;
+  padding: 12px 0;
+}
+.etf-status p {
+  font-size: 14px;
+  margin: 8px 0;
+}
+.etf-status a {
+  font-size: 13px;
+}
+.etf-pair a {
+  color: #31577a;
+  text-underline-offset: 3px;
+}
+@media (max-width: 650px) {
+  .etf-score {
+    padding: 12px 8px;
+  }
+  .etf-head h2 {
+    font-size: 20px;
+  }
+  .etf-pair .etf-score thead {
+    display: table-header-group;
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+  }
+  .etf-pair .etf-score tbody {
+    display: table-row-group;
+  }
+  .etf-pair .etf-score tr {
+    display: table-row;
+  }
+  .etf-pair .etf-score :is(td, th) {
+    display: table-cell;
+    padding: 6px 3px;
+    text-align: right;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .etf-pair .etf-score th:first-child {
+    text-align: left;
+  }
+  .etf-pair .etf-score td:before {
+    content: none;
+  }
+  .etf-score td small {
+    font-size: 10px;
+  }
+  .etf-status {
+    gap: 12px;
+  }
+}

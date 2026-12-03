@@ -28,7 +28,7 @@ For each strategy, `opening-gap-1` starts with its dollar lead over holding SPY 
 
 ### Why use SPY?
 
-Both active rules trade SPY. Holding the same fund over the same dates measures the impact of changing exposure and paying for those trades. SPY tracks the S&P 500 and its trading history covers both the 2008 and 2020 declines. A separate test on VTI, with holding VTI as its own benchmark, would ask whether the rule also works across a broader US market that includes smaller companies. VOO follows the same S&P 500 index and would suit a comparison between funds tracking that index. [State Street on SPY](https://www.ssga.com/us/en/individual/etfs/state-street-spdr-sp-500-etf-trust-spy) · [Vanguard on VTI](https://advisors.vanguard.com/investments/products/vti/vanguard-total-stock-market-etf) · [Vanguard on VOO](https://advisors.vanguard.com/investments/products/voo/vanguard-sp-500-etf)
+Both active rules trade SPY. Holding the same fund over the same dates measures the impact of changing exposure and paying for those trades. SPY tracks the S&P 500 and its trading history covers both the 2008 and 2020 declines. The [VTI forward test](STRATEGY_ETF_FORWARD.md) uses holding VTI as its own benchmark to check whether the rule also works across a broader US market that includes smaller companies. VOO follows the same S&P 500 index and would suit a comparison between funds tracking that index. [State Street on SPY](https://www.ssga.com/us/en/individual/etfs/state-street-spdr-sp-500-etf-trust-spy) · [Vanguard on VTI](https://advisors.vanguard.com/investments/products/vti/vanguard-total-stock-market-etf) · [Vanguard on VOO](https://advisors.vanguard.com/investments/products/voo/vanguard-sp-500-etf)
 
 ## Automatic updates and audit trail
 

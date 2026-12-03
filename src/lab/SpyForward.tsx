@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { money, signedMoney, pct, diff, names, type Text } from './spyDaily'
 import './spy-forward.css'
 
@@ -8,11 +8,11 @@ import {
   keys,
   time,
   position,
-  loadForwardLedger,
   type ForwardReport,
   type Close,
   type Episode,
 } from './forwardLedger'
+import { useForwardLedger } from './useForwardLedger'
 import ForwardOpening from './ForwardOpening'
 function Pager({
   page,
@@ -400,41 +400,7 @@ function Results({ r, t }: { r: ForwardReport; t: Text }) {
   )
 }
 export default function SpyForward({ t }: { t: Text }) {
-  const [data, setData] = useState<ForwardReport | null>(null),
-    [error, setError] = useState(false),
-    [attempt, retry] = useState(0)
-  useEffect(() => {
-    const c = new AbortController()
-    let loading = false
-    const load = async () => {
-      if (loading) return
-      loading = true
-      try {
-        const r = await loadForwardLedger(c.signal)
-        if (!c.signal.aborted) {
-          setData((previous) =>
-            previous && previous.events.length > r.events.length ? previous : r,
-          )
-          setError(false)
-        }
-      } catch {
-        if (!c.signal.aborted) setError(true)
-      } finally {
-        loading = false
-      }
-    }
-    void load()
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void load()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    const timer = window.setInterval(load, 300000)
-    return () => {
-      c.abort()
-      document.removeEventListener('visibilitychange', onVisible)
-      window.clearInterval(timer)
-    }
-  }, [attempt])
+  const { data, error, retry } = useForwardLedger('SPY')
   return (
     <div className="fw">
       {error && (
@@ -445,7 +411,7 @@ export default function SpyForward({ t }: { t: Text }) {
                 '更新暂不可用。当前显示上次载入的余额。',
               )
             : t('The forward ledger could not be loaded.', '暂时无法读取前向账本。')}{' '}
-          <button onClick={() => retry((n) => n + 1)}>{t('Retry', '重试')}</button>
+          <button onClick={retry}>{t('Retry', '重试')}</button>
         </p>
       )}
       {data ? (

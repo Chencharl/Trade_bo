@@ -15,6 +15,7 @@ const currentRoute = () =>
   ['#lab', '#lab-spy-daily', '#lab-spy-costs'].includes(window.location.hash)
     ? 'daily'
     : window.location.hash === '#lab-forward' ||
+        window.location.hash === '#lab-etfs' ||
         window.location.hash === '#lab-timing-test' ||
         window.location.hash === '#lab-exposure' ||
         window.location.hash === '#lab-reversal-filters' ||
@@ -101,9 +102,9 @@ function Root() {
   const historical = route.startsWith('#lab-history-')
   return (
     <>
-      {(route === 'daily' || route === '#lab-forward') && (
+      {(route === 'daily' || route === '#lab-forward' || route === '#lab-etfs') && (
         <Suspense fallback={<p>Opening Strategy Lab…</p>}>
-          <SpyDailyPage forward={route === '#lab-forward'} />
+          <SpyDailyPage forward={route === '#lab-forward'} paired={route === '#lab-etfs'} />
         </Suspense>
       )}
       {route === '#lab-timing-test' && (

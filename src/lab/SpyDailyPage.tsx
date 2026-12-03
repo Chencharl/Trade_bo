@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import LabHeader from './LabHeader'
+import EtfForward from './EtfForward'
 import SpyForward from './SpyForward'
 import SpyCostStudy from './SpyCostStudy'
 import SpyEquityChart from './SpyEquityChart'
@@ -384,7 +385,13 @@ function Findings({ r, study, t }: { r: SpyReport; study: CashStudy; t: Text }) 
     </>
   )
 }
-export default function SpyDailyPage({ forward = false }: { forward?: boolean }) {
+export default function SpyDailyPage({
+  forward = false,
+  paired = false,
+}: {
+  forward?: boolean
+  paired?: boolean
+}) {
   const [zh, setZh] = useState(() => {
     try {
       const s = localStorage.getItem('tradebo-study-language')
@@ -399,7 +406,7 @@ export default function SpyDailyPage({ forward = false }: { forward?: boolean })
     [err, setErr] = useState(false),
     [attempt, retry] = useState(0)
   useEffect(() => {
-    if (forward) return
+    if (forward || paired) return
     const c = new AbortController()
     setErr(false)
     Promise.all(
@@ -428,7 +435,7 @@ export default function SpyDailyPage({ forward = false }: { forward?: boolean })
         if (!c.signal.aborted) setErr(true)
       })
     return () => c.abort()
-  }, [attempt, forward])
+  }, [attempt, forward, paired])
   return (
     <div className="atlas-app lab-app" lang={zh ? 'zh-CN' : 'en'}>
       <LabHeader />
@@ -440,6 +447,7 @@ export default function SpyDailyPage({ forward = false }: { forward?: boolean })
           ) : (
             <a href="#lab-forward">{t('Forward test', '前向测试')}</a>
           )}
+          {!paired && <a href="#lab-etfs">{t('SPY vs VTI', 'SPY 与 VTI')}</a>}
           <a href="#lab-spy-costs">{t('Trading costs', '交易成本')}</a>
           <a href="#lab-workbench">{t('Monthly workbench', '月度回测工作台')} ↗</a>
           <button
@@ -456,7 +464,9 @@ export default function SpyDailyPage({ forward = false }: { forward?: boolean })
             {zh ? 'English' : '中文'}
           </button>
         </div>
-        {forward ? (
+        {paired ? (
+          <EtfForward t={t} />
+        ) : forward ? (
           <SpyForward t={t} />
         ) : reports ? (
           <Findings r={reports[0]} study={reports[1]} t={t} />
