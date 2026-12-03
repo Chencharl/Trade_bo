@@ -85,11 +85,23 @@ The weekly total adds unrounded daily dollars for dates with **both** closing re
 
 ![Weekly comparison with generated prices and signals for three trading days.](etf-week-example.png)
 
+### Equity, drawdown and cash intervals
+
+[Open the paired charts](https://chencharl.github.io/Trade_bo/#lab-etf-reviews) · [Published path JSON](https://raw.githubusercontent.com/Chencharl/Trade_bo/forward-data/reviews/path.json)
+
+Both charts share the same date and value scales. Each curve starts at $10,000 and adds the daily review’s after-cost dollar P&L at each recorded close. Drawdown is closing value divided by the highest value through that close, including starting capital, minus one. The last dated close is shown for each fund. A recorded opening trade appears on its strategy’s row as soon as its receipt arrives. Switching to the last 20 sessions keeps the full-history high-water mark.
+
+Select a sale or its buyback to inspect the same cash interval. The interval starts just before trading at the sale open, after the overnight move and any ex-date entitlement. It ends just after trading at the repurchase open. An ongoing interval ends at the latest recorded open or close. A strategy that begins in cash has a separately labeled initial interval.
+
+The detail compares the strategy with its own continuous buy-and-hold account over those exact times. On each observed open-to-close or close-to-next-open leg while the strategy is in cash, multiply the holding account’s shares by the ETF move. Include the ex-dividend amount in the overnight leg. Negative legs accumulate as declines avoided and positive legs as gains missed. These dollar amounts describe the moves between recorded prints. The net advantage equals declines avoided minus gains missed, minus the strategy’s commission and slippage, plus costs paid by the holder during the interval (such as dividend reinvestment). Each interval reconciles to the change in the two accounts’ dollar gap from its start to its endpoint. Prior gains or losses are excluded.
+
+![Paired SPY and VTI chart with one selected sale and buyback. Prices and signals in this example are generated.](etf-path-example.png)
+
 ### Reproduction and updates
 
 After the scheduled collector checks both ETFs, GitHub Actions builds the week files from the published ledgers and publishes the date index last. Each index entry names the exact Git blob for one week. An open browser refreshes the index every five minutes and when brought back into view. Collection runs on GitHub even when the browser is closed.
 
-To reproduce a particular publication, check out its `forward-data` commit in a separate directory and run the following from the code checkout. The output includes the weekly files and their index. The daily, weekly and index formats are versioned separately as `etf-session-1`, `etf-week-1` and `etf-review-index-1`. Published phases are checked before each update.
+To reproduce a particular publication, check out its `forward-data` commit in a separate directory and run the following from the code checkout. The output includes the weekly files, the cumulative chart file and their index. The chart format is `etf-path-1`. The index pins its exact Git blob in `pathBlob`. The daily, weekly and index formats are versioned separately as `etf-session-1`, `etf-week-1` and `etf-review-index-1`. Published phases are checked before each update.
 
 ```sh
 python3 scripts/etf_session_reviews.py /path/to/forward-data --output /tmp/tradebo-reviews

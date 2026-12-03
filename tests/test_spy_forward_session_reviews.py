@@ -129,24 +129,25 @@ class SessionReviewsTest(unittest.TestCase):
             source = copy.deepcopy(self.reports)
             for report in source.values():
                 report["events"] = report["events"][:2]
-            save_archive(path, build(source))
+            save_archive(path, source)
             early = json.loads((path / "index.json").read_bytes())
             self.assertEqual((early["ready"], early["latest"]), (4, "2026-12-04"))
-            save_archive(path, build(self.reports))
+            save_archive(path, self.reports)
             files = {p.name: p.read_bytes() for p in path.iterdir()}
             index = json.loads(files["index.json"])
+            self.assertEqual(index["pathBlob"], git_blob(files["path.json"]))
             self.assertEqual(index["latest"], "2026-12-09")
             for entry in index["weeks"]:
                 self.assertEqual(
                     entry["blob"], git_blob(files[entry["week"] + ".json"])
                 )
-            save_archive(path, build(self.reports))
+            save_archive(path, self.reports)
             self.assertEqual(files, {p.name: p.read_bytes() for p in path.iterdir()})
             with self.assertRaises(ValueError):
-                save_archive(path, build(source))
+                save_archive(path, source)
             self.reports["SPY"]["events"][2]["level"] += 2
             with self.assertRaises(ValueError):
-                save_archive(path, build(self.reports))
+                save_archive(path, self.reports)
 
     def test_early_close_and_holiday_use_receipt_clocks(self):
         days = [

@@ -4,7 +4,13 @@ import { symbols, validDay, type Recap, type Terms } from './launchReport'
 type Rule = (typeof keys)[number]
 type Accounts = Record<Rule, Terms>
 export type WeekEntry = { week: string; blob: string; dates: string[] }
-export type Index = { version: string; weeks: WeekEntry[]; latest: string; ready: number }
+export type Index = {
+  version: string
+  weeks: WeekEntry[]
+  latest: string
+  ready: number
+  pathBlob?: string
+}
 export type Week = {
   version: string
   week: string
@@ -22,6 +28,7 @@ const ordered = (dates: string[]) =>
 function validIndex(index: Index) {
   return (
     index?.version === 'etf-review-index-1' &&
+    (index.pathBlob === undefined || /^[0-9a-f]{40}$/.test(index.pathBlob)) &&
     Number.isSafeInteger(index.ready) &&
     index.ready >= 0 &&
     Array.isArray(index.weeks) &&
@@ -109,15 +116,20 @@ export function loadIndex(signal: AbortSignal): Promise<Index> {
     },
   )
 }
-export function loadWeek(entry: WeekEntry, signal: AbortSignal): Promise<Week> {
+export function readArchiveBlob<T>(
+  blob: string,
+  file: string,
+  signal: AbortSignal,
+  valid: (data: T) => boolean,
+): Promise<T> {
   return read(
-    [api + 'git/blobs/' + entry.blob, archiveRoot + entry.week + '.json?v=' + entry.blob],
+    [api + 'git/blobs/' + blob, archiveRoot + file + '?v=' + blob],
     signal,
     async (text) => {
-      let week = JSON.parse(text)
-      if (week.encoding === 'base64') {
-        text = new TextDecoder().decode(Uint8Array.from(atob(week.content), (c) => c.charCodeAt(0)))
-        week = JSON.parse(text)
+      let data = JSON.parse(text)
+      if (data.encoding === 'base64') {
+        text = new TextDecoder().decode(Uint8Array.from(atob(data.content), (c) => c.charCodeAt(0)))
+        data = JSON.parse(text)
       }
       const enc = new TextEncoder()
       const bytes = enc.encode(text)
@@ -127,11 +139,15 @@ export function loadWeek(entry: WeekEntry, signal: AbortSignal): Promise<Week> {
       object.set(bytes, header.length)
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', object))
       if (
-        Array.from(digest, (n) => n.toString(16).padStart(2, '0')).join('') !== entry.blob ||
-        !validWeek(week, entry)
+        Array.from(digest, (n) => n.toString(16).padStart(2, '0')).join('') !== blob ||
+        !valid(data)
       )
-        throw Error('Week differs from index')
-      return week
+        throw Error('File differs from archive index')
+      return data
     },
   )
+}
+
+export function loadWeek(entry: WeekEntry, signal: AbortSignal): Promise<Week> {
+  return readArchiveBlob<Week>(entry.blob, entry.week + '.json', signal, (w) => validWeek(w, entry))
 }

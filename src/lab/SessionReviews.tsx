@@ -1,3 +1,4 @@
+import EquityHistory from './EquityHistory'
 import { useCallback, useState } from 'react'
 import { Review, dollars } from './LaunchRecap'
 import { repo } from './forwardLedger'
@@ -254,6 +255,16 @@ export default function SessionReviews({ t }: { t: Text }) {
       )}
       {entry && date && data ? (
         <>
+          {data.pathBlob && (
+            <EquityHistory
+              blob={data.pathBlob}
+              t={t}
+              review={(day) => {
+                choose(day)
+                document.getElementById('review-date')?.focus()
+              }}
+            />
+          )}
           <div className="review-filters review-dates">
             <label>
               {t('Week starting', '周一日期')}

@@ -1,0 +1,162 @@
+.equity-history h3 {
+  margin: 0;
+}
+.path-switch {
+  display: flex;
+  gap: 2px;
+}
+.path-switch button,
+.path-links button {
+  background: white;
+  color: #294867;
+  border: 1px solid #b1c1d1;
+  border-radius: 4px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.path-switch [aria-pressed='true'] {
+  background: #294867;
+  color: white;
+}
+.path-key,
+.path-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 16px;
+  margin: 12px 0;
+}
+.path-key span,
+.path-figure figcaption span,
+.spell-dates,
+.spell-detail label {
+  font-size: 13px;
+  color: #405772;
+}
+.path-key i {
+  display: inline-block;
+  width: 20px;
+  margin-right: 6px;
+  border-top-width: 3px;
+  vertical-align: middle;
+}
+.path-key select,
+.spell-detail select {
+  max-width: 100%;
+  padding: 5px;
+  color: #203955;
+  background: white;
+  border: 1px solid #a5b5c8;
+  border-radius: 4px;
+}
+.path-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.path-figure {
+  margin: 0;
+  padding: 9px 4px 3px;
+  border-block: 1px solid #cbd6e1;
+  min-width: 0;
+}
+.path-figure figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  margin: 3px 6px;
+}
+.path-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.path-figure svg text {
+  fill: #465c73;
+  font:
+    13px 'DM Sans',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.path-grid {
+  stroke: #d2dce6;
+  stroke-width: 1;
+}
+.spell-window {
+  fill: #e9eff7;
+}
+.path-marker {
+  cursor: pointer;
+}
+.path-marker:focus rect,
+.path-marker[aria-pressed='true'] rect {
+  stroke: #526c87;
+  stroke-width: 1.6;
+}
+.spell-detail {
+  background: #f3f6fa;
+  border-left: 3px solid #527298;
+  padding: 12px 14px;
+}
+.spell-detail label {
+  font-weight: 600;
+}
+.spell-numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 10px 0;
+}
+.spell-numbers dt {
+  color: #405772;
+  font-size: 13px;
+}
+.spell-numbers dd {
+  margin: 4px 0 0;
+  font:
+    600 19px 'DM Sans',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.spell-numbers div:last-child {
+  border-left: 1px solid #b9c8d8;
+  padding-left: 12px;
+}
+.path-links {
+  margin: 6px 0 0;
+}
+.path-links button {
+  font-size: 12px;
+}
+.path-data {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.path-data summary {
+  cursor: pointer;
+  color: #31577a;
+}
+.path-data > div {
+  max-height: 380px;
+  overflow: auto;
+}
+@media (max-width: 760px) {
+  .path-pair {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .spell-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .spell-numbers div:last-child {
+    border: 0;
+    padding: 0;
+  }
+  .path-figure svg text {
+    font-size: 15px;
+  }
+}

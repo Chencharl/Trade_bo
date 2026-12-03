@@ -7,6 +7,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from etf_equity_path import equity_path
 from etf_launch_recap import (
     SIGNAL_DAY,
     TRADE_DAY,
@@ -220,7 +221,9 @@ def encoded(obj):
     return (json.dumps(obj, separators=(",", ":"), allow_nan=False) + "\n").encode()
 
 
-def save_archive(directory, weeks, publish=False):
+def save_archive(directory, reports, publish=False):
+    weeks = build(reports)
+    path_data = encoded(equity_path(weeks, reports))
     directory.mkdir(parents=True, exist_ok=True)
 
     def write(name, data):
@@ -259,6 +262,8 @@ def save_archive(directory, weeks, publish=False):
                 index["ready"] += sum(v is not None for v in f.values())
                 if f["open"]:
                     index["latest"] = d["tradeDay"]
+    write("path.json", path_data)
+    index["pathBlob"] = git_blob(path_data)
     # Publish the index last; it selects one immutable Git blob per week.
     write("index.json", encoded(index))
 
@@ -276,4 +281,4 @@ if __name__ == "__main__":
     reports = {
         s: json.loads((a.ledgers / name).read_bytes()) for s, name in LEDGERS.items()
     }
-    save_archive(a.output or a.ledgers / "reviews", build(reports), a.publish)
+    save_archive(a.output or a.ledgers / "reviews", reports, a.publish)

@@ -13,6 +13,18 @@ function archive(count: number) {
       const r = etfFixture(s)
       const missed = r.events[5]
       missed.recordedAt = '2026-12-08T06:30:00Z'
+      if (count > 8) {
+        const last = r.events[7]
+        if (last.phase !== 'close' || !last.signal) throw Error('Missing closing signal')
+        last.signal.targets = { model: 1, trend: 0, market: 1 }
+        r.events.push({
+          ...r.events[6],
+          date: '2026-12-09',
+          marketAt: '2026-12-09T14:30:00Z',
+          recordedAt: '2026-12-09T14:55:00Z',
+          level: 98,
+        })
+      }
       r.events = r.events.slice(0, count)
       writeFileSync(join(dir, s === 'SPY' ? 'ledger.json' : 'vti.json'), JSON.stringify(r))
     }
@@ -24,6 +36,7 @@ function archive(count: number) {
         readFileSync(join(dir, 'reviews', e.week + '.json'), 'utf8'),
       ]),
     )
+    files[index.pathBlob!] = readFileSync(join(dir, 'reviews', 'path.json'), 'utf8')
     return { index, files }
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -74,6 +87,9 @@ test('pending dates, partial closes, immutable fallback and safe refresh', async
   let wrongBytes = false
   await page.route('**/reviews/index.json*', (r) => r.fulfill({ json: data.index }))
   await page.route('**/git/blobs/*', (r) => r.fulfill({ status: 503 }))
+  await page.route('**/reviews/path.json*', (r) =>
+    r.fulfill({ body: data.files[data.index.pathBlob!] }),
+  )
   await page.route(/\/reviews\/\d{4}-\d\d-\d\d\.json/, (r) => {
     const entry = data.index.weeks.find((e) => r.request().url().includes(e.week))!
     const valid = data.files[entry.blob]
@@ -97,4 +113,52 @@ test('pending dates, partial closes, immutable fallback and safe refresh', async
   )
   const week: Week = JSON.parse(data.files[data.index.weeks[0].blob])
   expect(week.commonCloses).toEqual(['2026-12-04'])
+})
+
+test('paired paths link both opening trades to one interval and survive a refresh', async ({
+  page,
+}) => {
+  let data = archive(6)
+  await page.route('**/reviews/index.json*', (r) => r.fulfill({ json: data.index }))
+  await page.route('**/git/blobs/*', (r) =>
+    r.fulfill({ body: data.files[r.request().url().split('/').pop()!] }),
+  )
+  await page.goto('/#lab-etf-reviews')
+  const chart = page.getByRole('region', { name: 'Growth of $10,000 and drawdown' })
+  await chart.getByRole('button', { name: 'SPY Model Sold 2026-12-07' }).click()
+  await expect(chart).toContainText('Still in cash through 2026-12-07 close')
+  await expect(chart.getByRole('button', { name: /SPY Model Bought back/ })).toHaveCount(0)
+  await chart.getByRole('button', { name: 'Drawdown', exact: true }).click()
+  await expect(chart.getByRole('group', { name: 'SPY drawdown chart' })).toBeVisible()
+  data = archive(9)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  const buy = chart.getByRole('button', { name: 'SPY Model Bought back 2026-12-09' })
+  await buy.focus()
+  await buy.press('Enter')
+  await expect(chart).toContainText('Bought back 2026-12-09 open')
+  const index = data.index
+  const spell = JSON.parse(data.files[index.pathBlob!]).funds.SPY.spells.find(
+    (s: { rule: string }) => s.rule === 'model',
+  )
+  const money = (n: number) =>
+    Math.abs(n).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
+  const numbers = chart.locator('.spell-numbers dd')
+  await expect(numbers.nth(0)).toHaveText(money(spell.avoided))
+  await expect(numbers.nth(1)).toHaveText(money(spell.missed))
+  await expect(numbers.nth(3)).toHaveText((spell.net < 0 ? '−' : '+') + money(spell.net))
+  await chart.getByRole('button', { name: 'VTI Trend Sold 2026-12-09' }).click()
+  await expect(chart).toContainText('Still in cash through 2026-12-09 open')
+  await chart.getByRole('button', { name: '2026-12-09 receipts' }).click()
+  await expect(page.getByRole('combobox', { name: 'Trading day' })).toHaveValue('2026-12-09')
+  await expect(page.getByRole('table', { name: 'Session receipts' })).toContainText(
+    '2026-12-08 · close signal',
+  )
+  await page.setViewportSize({ width: 320, height: 810 })
+  await page.getByRole('button', { name: '中文' }).click()
+  await expect(
+    page
+      .getByRole('region', { name: '一万美元的净值与回撤' })
+      .getByText('扣费后相对持有 VTI', { exact: true }),
+  ).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
