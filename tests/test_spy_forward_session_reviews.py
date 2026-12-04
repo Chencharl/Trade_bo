@@ -5,10 +5,12 @@ import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from test_spy_forward_recap import example
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from spy_forward import summarize
 from etf_launch_recap import recap
 from etf_session_reviews import TERMS, build, save_archive
 from spy_forward_publish import git_blob
@@ -56,6 +58,38 @@ def history(symbol, model, trend):
 class SessionReviewsTest(unittest.TestCase):
     def setUp(self):
         self.reports = {"SPY": history("SPY", 1, 0), "VTI": history("VTI", 0, 1)}
+
+    def test_publishes_real_collector_fill_shape_and_checks_opening_provenance(self):
+        for report in self.reports.values():
+            opening = report["events"][1]
+            first_open = dict(
+                opening,
+                date="2026-12-03",
+                distribution=0,
+                payable="",
+                marketAt="2026-12-03T14:30:00+00:00",
+                recordedAt="2026-12-03T14:54:00+00:00",
+            )
+            report["events"].insert(0, first_open)
+            report.update(summarize(report["events"], report["protocol"]))
+        weeks = build(self.reports)
+        dated = recap(self.reports)
+        for s in self.reports:
+            opening = weeks["2026-11-30"]["days"][0]["funds"][s]["open"]
+            self.assertTrue(opening["ledgerFills"])
+            self.assertEqual(
+                opening["ledgerFills"], dated["funds"][s]["open"]["ledgerFills"]
+            )
+            self.assertEqual(opening["run"], "123")
+        f = next(f for f in self.reports["VTI"]["fills"] if f["date"] == "2026-12-04")
+        for field, value in (
+            ("marketAt", "wrong"),
+            ("recordedAt", "wrong"),
+            ("run", "456"),
+        ):
+            with self.subTest(field=field), patch.dict(f, {field: value}):
+                with self.assertRaisesRegex(ValueError, "Invalid original fill"):
+                    build(self.reports)
 
     def test_overnight_sale_ex_dividend_and_reinvestment(self):
         first, next_week = build(self.reports).values()

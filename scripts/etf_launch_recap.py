@@ -53,7 +53,10 @@ def receipt_trades(fills, opening):
             f["rule"] not in KEYS
             or f["side"] not in ("buy", "sell", "reinvest")
             or not opening
-            or stamp(f) != stamp(opening)
+            # Fills inherit provenance from the opening event; the ledger stores
+            # the run ID on that event and the two receipt timestamps on each fill.
+            or any(f[k] != opening[k] for k in ("date", "marketAt", "recordedAt"))
+            or ("run" in f and f["run"] != opening["run"])
             or not all(
                 math.isfinite(f[k]) and f[k] >= 0
                 for k in ("shares", "fillPrice", "commission", "slippage")
