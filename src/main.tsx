@@ -12,9 +12,10 @@ const ReversalFilterStudy = lazy(() => import('./lab/ReversalFilterStudy'))
 const FullHistoryStudy = lazy(() => import('./lab/FullHistoryStudy'))
 const HistoricalReplay = lazy(() => import('./lab/HistoricalReplay'))
 const currentRoute = () =>
-  ['#lab', '#lab-spy-daily', '#lab-spy-costs'].includes(window.location.hash)
+  ['#lab-spy-daily', '#lab-spy-costs'].includes(window.location.hash)
     ? 'daily'
-    : window.location.hash === '#lab-forward' ||
+    : window.location.hash === '#lab' ||
+        window.location.hash === '#lab-forward' ||
         window.location.hash === '#lab-etfs' ||
         window.location.hash === '#lab-etf-launch' ||
         window.location.hash === '#lab-etf-reviews' ||
@@ -98,19 +99,23 @@ function Root() {
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   useEffect(() => {
-    if (route !== 'atlas' && route !== 'research' && window.location.hash !== '#lab-main')
+    if (window.location.hash === '#lab-spy-costs') {
+      document.getElementById('lab-spy-costs')?.scrollIntoView({ block: 'start' })
+    } else if (route !== 'atlas' && route !== 'research' && window.location.hash !== '#lab-main')
       window.scrollTo(0, 0)
   }, [route])
   const historical = route.startsWith('#lab-history-')
   return (
     <>
       {(route === 'daily' ||
+        route === '#lab' ||
         route === '#lab-forward' ||
         route === '#lab-etfs' ||
         route === '#lab-etf-launch' ||
         route === '#lab-etf-reviews') && (
         <Suspense fallback={<p>Opening Strategy Lab…</p>}>
           <SpyDailyPage
+            latest={route === '#lab' || route === '#lab-etf-reviews'}
             forward={route === '#lab-forward'}
             paired={route === '#lab-etfs'}
             launch={route === '#lab-etf-launch'}

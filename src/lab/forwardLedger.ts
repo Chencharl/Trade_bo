@@ -13,7 +13,7 @@ type Event = Timestamp & { level: number } & (
     | { phase: 'open'; distribution: number; payable?: string }
   )
 export type Close = Extract<Event, { phase: 'close' }>
-type Fill = Timestamp & {
+type Fill = Omit<Timestamp, 'run'> & {
   rule: Key
   side: 'buy' | 'sell' | 'reinvest'
   commission: number

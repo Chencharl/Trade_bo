@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compareEtfs } from '../src/lab/etfComparison'
+import { compareEtfs, latestSession } from '../src/lab/etfComparison'
 import { etfFixture } from './etf-fixture'
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-10, a + ' vs ' + b)
@@ -41,4 +41,33 @@ test('cutoff uses the last shared close and ignores SPY wealth before launch or 
   const early = a.events[1]
   if (early.phase === 'close') early.recordedAt = '2026-12-04T14:31:00Z'
   assert.throws(() => compareEtfs(a, b), /Unmatched session/)
+})
+
+test('latest session separates the opening fill, daily close-to-close profit and next target', () => {
+  const r = etfFixture('SPY'),
+    events = r.events
+  const qty = 10000 / (100 * 1.0002 * 1.0001),
+    scale = r.protocol.baseClose / 100
+  r.events = events.slice(0, 3)
+  const open = latestSession(r)
+  assert.equal(open.next, null)
+  assert.equal(open.accounts.model.dayNet, null)
+  near(open.accounts.model.trade!.shares, qty / scale)
+  near(open.accounts.model.trade!.fill, 100 * 1.0002 * scale)
+  near(open.accounts.model.trade!.cost, 10000 - qty * 100)
+  r.events = events.slice(0, 4)
+  const friday = latestSession(r)
+  near(friday.accounts.model.dayNet!, qty * 110 - 10000)
+  assert.equal(friday.accounts.model.target, 1)
+  assert.equal(friday.next?.signal?.targets.model, 0)
+  r.events = events.slice(0, 6)
+  const monday = latestSession(r)
+  assert.equal(monday.accounts.model.trade!.side, 'sell')
+  near(monday.accounts.model.dayNet!, qty * (90 * 0.9998 * 0.9999 + 1 - 110))
+  assert.equal(monday.next?.signal, null)
+  r.events = events
+  const tuesday = latestSession(r)
+  near(tuesday.accounts.model.dayNet!, 0)
+  assert.equal(tuesday.accounts.model.trade, null)
+  assert.equal(tuesday.accounts.market.trade!.side, 'reinvest')
 })

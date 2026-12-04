@@ -235,12 +235,6 @@ export default function SessionReviews({ t }: { t: Text }) {
       <header className="spy-intro">
         <div className="spy-period">{t('FORWARD TEST · EASTERN TIME', '前向测试 · 美东时间')}</div>
         <h2>{t('SPY / VTI daily review', 'SPY / VTI 每日复盘')}</h2>
-        <p>
-          {t(
-            'Follow yesterday’s signal through today’s open and close. Each simulated account started with $10,000 on December 4, 2026.',
-            '从上一交易日的收盘信号，看到今天开盘怎么交易、收盘比持有多赚或少赚多少。各模拟账户在 2026 年 12 月 4 日从 10,000 美元起步。',
-          )}
-        </p>
       </header>
       {error && (
         <p role="alert">

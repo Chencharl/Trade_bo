@@ -65,6 +65,14 @@ To reproduce, check out the data branch in a separate directory and run `python3
 
 [Open a trading day](https://chencharl.github.io/Trade_bo/#lab-etf-reviews) or [reopen December 4](https://chencharl.github.io/Trade_bo/?date=2026-12-04#lab-etf-reviews). Six simulated accounts start with $10,000 each at the common December 4 open. Shares, cash and unpaid dividends carry into each subsequent session. Pick a week and date to see the prior trading day's actual signal time, the opening order and the closing dollar gain or loss against holding that fund. The original ledger fills are available below the matched-account table.
 
+### Latest paper-trading update
+
+The first panel in Strategy Lab reads the two public receipt ledgers directly. It shows the last simulated opening trade, the day's dollar P&L after costs, and the dollar difference against holding the same ETF. The most recent close supplies the target and the trading calendar supplies its effective open. An unchanged target reads “Stay invested” or “Stay in cash.” After an opening receipt, closing P&L stays pending until a closing receipt arrives. Each fund shows its recording time and flags an overdue receipt.
+
+On December 4, 2026, both rules held their own ETF throughout the session after entering at the open. Each SPY account lost $85.11 and each VTI account lost $81.00. Each finished level with its own buy-and-hold control. The Friday close kept both targets invested for Monday. [Dated receipts](https://github.com/Chencharl/Trade_bo/tree/c9bb38f171b1465f5454ab6f8c786e064d3e399e)
+
+![December 4 simulated opening fills, after-cost results, and the December 7 plan as recorded at the Friday close.](etf-latest-session.png)
+
 ### From one close to the next
 
 The ETF ledgers supply the exchange calendar and timestamps in New York time, including holidays and early closes. The archive accepts the preceding close's recorded target for its designated next open. A missed signal is marked in the daily review and the previous target carries forward. Dates can appear with just a signal or an opening receipt. A closing result requires that fund's closing receipt.

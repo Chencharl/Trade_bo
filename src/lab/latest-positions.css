@@ -1,0 +1,114 @@
+.latest-positions {
+  margin: 20px 0 28px;
+  color: #213853;
+}
+.latest-positions h2 {
+  margin: 0 0 6px;
+  font-size: clamp(22px, 3vw, 32px);
+}
+.latest-positions > p,
+.position-source,
+.position-caption,
+.position-fund header span {
+  color: #465f78;
+  font-size: 13px;
+}
+.position-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.position-fund {
+  background: white;
+  border: 1px solid #c5d2e0;
+  border-top: 3px solid #365978;
+  padding: 15px;
+  min-width: 0;
+  border-radius: 4px;
+}
+.position-fund header,
+.position-plan {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.position-fund header h3 {
+  font-size: 22px;
+  margin: 0;
+}
+.position-caption {
+  margin: 12px 0 6px;
+}
+.position-plan {
+  padding: 3px 0;
+  font-size: 14px;
+}
+.position-plan strong {
+  font-weight: 650;
+}
+.latest-positions .position-fund table {
+  display: table;
+  table-layout: auto;
+  white-space: normal;
+  width: 100%;
+  margin: 12px 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.position-fund small {
+  display: block;
+}
+.position-overdue {
+  color: #844214;
+}
+.position-source a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: #31577a;
+}
+@media (max-width: 850px) {
+  .position-pair {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 650px) {
+  .latest-positions .position-fund table thead {
+    display: table-header-group;
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+  }
+  .latest-positions .position-fund table tbody {
+    display: table-row-group;
+  }
+  .latest-positions .position-fund table tr {
+    display: table-row;
+  }
+  .latest-positions .position-fund table :is(td, th) {
+    display: table-cell;
+    padding: 5px 3px;
+    font-size: 12px;
+    white-space: normal;
+    text-align: right;
+  }
+  .latest-positions .position-fund table th:first-child {
+    text-align: left;
+  }
+  .latest-positions .position-fund td:before {
+    content: none;
+  }
+  .position-fund {
+    padding: 10px;
+  }
+}
+
+.position-fund caption {
+  text-align: left;
+  font:
+    600 13px 'DM Sans',
+    sans-serif;
+  color: #405772;
+  margin-bottom: 6px;
+}

@@ -1,3 +1,4 @@
+import LatestPositions from './LatestPositions'
 import { useState, useEffect, useRef } from 'react'
 import LabHeader from './LabHeader'
 import SessionReviews from './SessionReviews'
@@ -392,11 +393,13 @@ export default function SpyDailyPage({
   paired = false,
   launch = false,
   reviews = false,
+  latest = false,
 }: {
   forward?: boolean
   paired?: boolean
   launch?: boolean
   reviews?: boolean
+  latest?: boolean
 }) {
   const [zh, setZh] = useState(() => {
     try {
@@ -474,6 +477,7 @@ export default function SpyDailyPage({
             {zh ? 'English' : '中文'}
           </button>
         </div>
+        {latest && <LatestPositions t={t} />}
         {reviews ? (
           <SessionReviews t={t} />
         ) : launch ? (
