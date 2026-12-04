@@ -1,0 +1,48 @@
+# ETF model stress test
+
+[Open the December 4 study](https://chencharl.github.io/Trade_bo/?asof=2026-12-04#lab-stress) or [use the latest paired close](https://chencharl.github.io/Trade_bo/#lab-stress).
+
+Choose a historical sell-off to see the first closing signal and the simulated sale at the following opening. Change the position value to express the result in dollars for each ETF. “Try my own moves” lets you enter an opening gap, an open-to-close change, and a separate overnight move before the sale. Only the first two affect the closing score.
+
+![Closing scores, the 50% threshold and the next opening sale for both ETFs in the March 2020 replay.](etf-stress.png)
+
+## December 7 opening scenario
+
+The starting close was Friday, December 4, 2026. The frozen model scored SPY at 68.10% and VTI at 67.89%. Holding the intraday price flat, the first opening drops to produce a score below 50% were 2.66% and 2.62%, respectively. With a flat opening, neither ETF crossed the cutoff on any sampled intraday decline through 10%. These results depend on the starting features and the shape of the move.
+
+| Historical path                         | First simulated close below 50% | Simulated sale | SPY net P&L | VTI net P&L |
+| --------------------------------------- | ------------------------------- | -------------- | ----------: | ----------: |
+| March 9–13, 2020, opening gap           | Dec 7                           | Dec 8 open     |    −$433.85 |    −$417.25 |
+| February 5–9, 2018, intraday sell-off   | Dec 8                           | Dec 9 open     |    −$255.24 |    −$248.50 |
+| October 6–10, 2008, five falling closes | Dec 11                          | Dec 14 open    |  −$1,495.21 |  −$1,419.94 |
+
+Each figure assumes $10,000 already invested in that ETF at the December 4 close. A gap after the signal can recover some of the loss or deepen it before the order fills. These are three chosen examples. They do not estimate crash frequencies or validate protection in a future decline.
+
+## Historical inputs
+
+The windows were chosen to illustrate different paths before evaluating their scores. For each fund and window, the extractor reads seven consecutive New York trading sessions from the same Yahoo Finance chart feed used by the collector. The previous close supplies the base, five full sessions supply signals, and a sixth opening permits a sale following the fifth close. The extractor checks the symbol, currency, time zone, calendar, positive prices, and absence of dividends and splits. The two ETFs retain their own gap and intraday returns on the same source dates. The study stores return ratios and a SHA-256 digest of the dated open/close input for each window. [SPY historical prices](https://finance.yahoo.com/quote/SPY/history/) · [VTI historical prices](https://finance.yahoo.com/quote/VTI/history/) · [Derived paths and digests](../research/etf-stress-paths.json)
+
+## Calculation contract
+
+The version is `etf-stress-1`. Every scenario starts from one common recorded ETF close, the hash-checked model and that ETF's historical seed. The eight inputs and frozen weights are identical to forward inference. For each hypothetical session, opening value equals the preceding close times one plus the historical gap. Closing value equals that opening times one plus the historical open-to-close return. These paths assume zero distributions over the simulated horizon. Only data available through each simulated close enter its score. Later observations can affect its sale price, never the earlier signal.
+
+A score strictly below 0.5 schedules a sale. Equality keeps the model invested. The replay follows the **first exit** of an ETF position already held at the anchor and carried into the next session. Subsequent chart points are model scores on the price path. A starting cash position, an order already pending at the anchor, or a path without a crossing has no first-exit sale P&L. A missed anchor signal has no projection. The forward ledgers and actual alerts receive no simulated data from this study.
+
+With initial close P, first signal close C, following open O and starting position V, quantity is V/P. The fill is O × 0.9998 and commission is 0.0001 times fill value. Net P&L is quantity × (O × 0.9998 × 0.9999 − P). The components are quantity × (C − P) through the signal, quantity × (O − C) while waiting, less slippage and commission. An existing position has no new entry cost in this interval.
+
+The custom grid recomputes all eight daily features at every pair of opening and intraday moves from −10% to +5%, spaced by 0.25 percentage points. Grid scores use integer millionths rounded down to preserve the cutoff decision. The two one-leg cutoffs separately scan 0 to −10% in 0.01-point steps. They report the first sampled score below 50% without assuming that larger declines always lower the score. The third slider changes the following opening and fill P&L only.
+
+## Reproduce the dated results
+
+Run from the repository root with the pinned forward dependencies installed. The first command pair checks the source-derived return paths. The second uses the exact public receipt revision that supplied the December 4 inputs. Numerical differences in floating-point libraries can affect the last decimal of a score.
+
+```bash
+python scripts/etf_stress.py --extract-paths --output /tmp/tradebo-paths.json
+cmp /tmp/tradebo-paths.json research/etf-stress-paths.json
+git fetch origin forward-data
+mkdir -p /tmp/tradebo-stress-ledgers
+git archive e2c1051cb8d828234a2de68671fab7af1027ec1a ledger.json vti.json | tar -x -C /tmp/tradebo-stress-ledgers
+python scripts/etf_stress.py /tmp/tradebo-stress-ledgers --output /tmp/tradebo-stress.json
+```
+
+The dated report ships with the site. After each new common close, GitHub Actions rebuilds the latest report from the two verified ledgers. The following six trading sessions use the exchange calendar, including holidays and early closes. If only one receipt has arrived, the latest common snapshot keeps its original date. [Dated report](../public/research/etf-stress-2026-12-04.json) · [Latest published snapshot](https://github.com/Chencharl/Trade_bo/blob/forward-data/stress.json)

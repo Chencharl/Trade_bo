@@ -1,0 +1,253 @@
+.stress-entry {
+  display: inline-block;
+  margin: 2px 0 12px;
+  color: #284c72;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+.stress-study {
+  color: #213853;
+  margin: 22px 0 40px;
+  font-family: inherit;
+}
+.stress-heading,
+.stress-controls,
+.stress-toolbar,
+.stress-fund header,
+.stress-move span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.stress-heading h2 {
+  font-size: clamp(25px, 3.3vw, 43px);
+  line-height: 1.1;
+  margin: 0;
+}
+.stress-heading p,
+.stress-fund p {
+  margin: 7px 0;
+}
+.stress-heading p {
+  max-width: 74ch;
+}
+.stress-study select,
+.stress-study input[type='number'],
+.stress-study button {
+  font: inherit;
+  color: #233f60;
+  border: 1px solid #99aec1;
+  border-radius: 4px;
+  padding: 6px 9px;
+  background: white;
+}
+.stress-study button,
+.stress-study summary {
+  cursor: pointer;
+}
+.stress-study :is(button, input, select, summary):focus-visible,
+.stress-entry:focus-visible {
+  outline: 3px solid #335d9b;
+  outline-offset: 2px;
+}
+.stress-study button[aria-pressed='true'] {
+  background: #2c4d70;
+  border-color: #2c4d70;
+  color: white;
+}
+.stress-study label,
+.stress-study small,
+.stress-fund header span,
+.stress-outcome span {
+  font-size: 13px;
+}
+.stress-controls {
+  border-top: 1px solid #b1bfcd;
+  padding: 14px 0 10px;
+}
+.stress-controls input[type='number'] {
+  width: 112px;
+}
+.stress-switch,
+.stress-paths {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.stress-paths {
+  margin: 7px 0;
+}
+.stress-paths button {
+  text-align: left;
+  flex: 1 1 100px;
+}
+.stress-paths button small {
+  display: block;
+  font-size: 12px;
+  opacity: 0.88;
+}
+.stress-anchor {
+  color: #395473;
+}
+.stress-anchor span {
+  padding: 0 6px;
+}
+.stress-toolbar {
+  margin: 12px 0 9px;
+}
+.stress-pair,
+.stress-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.stress-fund {
+  background: white;
+  min-width: 0;
+  border: 1px solid #b9c8d7;
+  border-top: 3px solid var(--series, #365978);
+  border-radius: 4px;
+  padding: 14px 16px;
+  --series: #365978;
+}
+.stress-fund:nth-child(2) {
+  --series: #276d70;
+}
+.stress-fund h3 {
+  margin: 0;
+  color: var(--series);
+  font-size: 23px;
+}
+.stress-outcome {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+}
+.stress-outcome strong {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(25px, 3vw, 36px);
+  line-height: 1.15;
+}
+.stress-fund p,
+.stress-fund details {
+  font-size: 14px;
+}
+.stress-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.stress-chart text {
+  font: 10px system-ui;
+  fill: #354f68;
+}
+.stress-guide {
+  stroke: #d9e1e9;
+}
+.stress-cutoff {
+  stroke: #657887;
+  stroke-dasharray: 5 4;
+}
+.stress-line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2.7;
+}
+.stress-dot {
+  fill: var(--series);
+}
+.stress-cross {
+  fill: #a74823;
+  stroke: white;
+  stroke-width: 1;
+}
+.stress-focus {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 1;
+}
+.stress-open-mark {
+  stroke: #99572f;
+  stroke-dasharray: 2 3;
+}
+.stress-sell {
+  fill: #99572f;
+}
+.stress-inspect {
+  display: flex;
+  gap: 3px 13px;
+  flex-wrap: wrap;
+  background: #eff4f8;
+  padding: 8px;
+  font-size: 13px;
+}
+.stress-study details {
+  margin-top: 11px;
+}
+.stress-study summary,
+.stress-study a {
+  color: #2e567d;
+}
+.stress-study dl {
+  margin: 8px 0;
+}
+.stress-study dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid #e0e7ee;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.stress-study dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.stress-sliders {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 10px 0 15px;
+}
+.stress-move span {
+  gap: 4px;
+}
+.stress-move input {
+  width: 100%;
+  accent-color: #365978;
+}
+.stress-sandbox-sale {
+  background: #eef4f8;
+  padding: 10px;
+}
+.stress-pair + small,
+.stress-foot {
+  display: block;
+  margin-top: 8px;
+}
+@media (max-width: 740px) {
+  .stress-pair,
+  .stress-sliders {
+    grid-template-columns: 1fr;
+  }
+  .stress-fund {
+    padding: 11px;
+  }
+  .stress-chart {
+    max-height: 180px;
+  }
+  .stress-heading h2 {
+    font-size: 28px;
+  }
+}
+
+.stress-legend-mark {
+  color: #994621;
+}
+.stress-boundary {
+  display: block;
+  color: #405a74;
+}

@@ -1,3 +1,4 @@
+import StressStudy from './StressStudy'
 import LatestPositions from './LatestPositions'
 import { useState, useEffect, useRef } from 'react'
 import LabHeader from './LabHeader'
@@ -394,11 +395,13 @@ export default function SpyDailyPage({
   launch = false,
   reviews = false,
   latest = false,
+  stress = false,
 }: {
   forward?: boolean
   paired?: boolean
   launch?: boolean
   reviews?: boolean
+  stress?: boolean
   latest?: boolean
 }) {
   const [zh, setZh] = useState(() => {
@@ -415,7 +418,7 @@ export default function SpyDailyPage({
     [err, setErr] = useState(false),
     [attempt, retry] = useState(0)
   useEffect(() => {
-    if (forward || paired || launch || reviews) return
+    if (stress || forward || paired || launch || reviews) return
     const c = new AbortController()
     setErr(false)
     Promise.all(
@@ -444,7 +447,7 @@ export default function SpyDailyPage({
         if (!c.signal.aborted) setErr(true)
       })
     return () => c.abort()
-  }, [attempt, forward, paired, launch, reviews])
+  }, [attempt, forward, paired, launch, reviews, stress])
   return (
     <div className="atlas-app lab-app" lang={zh ? 'zh-CN' : 'en'}>
       <LabHeader />
@@ -478,7 +481,9 @@ export default function SpyDailyPage({
           </button>
         </div>
         {latest && <LatestPositions t={t} />}
-        {reviews ? (
+        {stress ? (
+          <StressStudy t={t} />
+        ) : reviews ? (
           <SessionReviews t={t} />
         ) : launch ? (
           <LaunchRecap t={t} />

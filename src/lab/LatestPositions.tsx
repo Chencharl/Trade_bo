@@ -195,6 +195,9 @@ export default function LatestPositions({ t }: { t: Text }) {
           '各策略在 12 月 4 日从每只 ETF 一万美元起步，收盘信号决定下一交易日的开盘仓位。',
         )}
       </p>
+      <a className="stress-entry" href="#lab-stress">
+        {t('Test a drop before the next open →', '测一测：怎么跌才会触发减仓 →')}
+      </a>
       <div className="position-pair">
         <Fund symbol="SPY" t={t} />
         <Fund symbol="VTI" t={t} />
