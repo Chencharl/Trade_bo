@@ -68,10 +68,7 @@ def incidents(report, now, failed=False):
     return result
 
 
-def notify(report, now, failed=False, symbol="SPY"):
-    items = incidents(report, now, failed)
-    if not items:
-        return
+def bot_issue_titles():
     # The REST creator filter can omit App-authored issues. The issue connection
     # enumerates both open and closed issues directly, without the search index.
     query = """query($endCursor:String) {
@@ -84,12 +81,19 @@ def notify(report, now, failed=False, symbol="SPY"):
     pages = json.loads(
         gh("api", "graphql", "--paginate", "--slurp", "-f", "query=" + query)
     )
-    known = {
+    return {
         issue["title"]
         for page in pages
         for issue in page["data"]["repository"]["issues"]["nodes"]
         if issue["author"] == {"login": "github-actions", "__typename": "Bot"}
     }
+
+
+def notify(report, now, failed=False, symbol="SPY"):
+    items = incidents(report, now, failed)
+    if not items:
+        return
+    known = bot_issue_titles()
     for (day, phase, kind), reason in items.items():
         title = f"{symbol} collection {kind} · {day} {phase}"
         if title in known:

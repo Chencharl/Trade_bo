@@ -115,3 +115,15 @@ To reproduce a particular publication, check out its `forward-data` commit in a 
 python3 scripts/etf_session_reviews.py /path/to/forward-data --output /tmp/tradebo-reviews
 diff -r /path/to/forward-data/reviews /tmp/tradebo-reviews
 ```
+
+### Why the next position is held
+
+Each card joins the closing receipt to a versioned signal explanation by ETF, session, recorded timestamp, next opening, score and targets. The score minus the frozen 50% holding cutoff is measured in percentage points. It measures model output. It cannot be converted to a single ETF price move. An opening receipt keeps the preceding signal available for inspection. A missed close carries the existing position and has no new score.
+
+The monthly filter uses dividend-adjusted total-return levels. A negative three-month return at month-end sets the target to invested. When this reading returns to zero or above, the strategy stays invested only if the level is above its ten-month mean. In subsequent nonnegative months the previous target carries forward.
+
+For a currently negative reading, let L be the month-end level two months before the latest completed month and U the mean of the nine most recent completed monthly levels. At the next review a new month-end level X can produce a sale only when L ≤ X ≤ U. The first inequality ends the negative three-month reading. The second places X at or below its new ten-month mean. When L exceeds U, no closing level can trigger that sale. A cash position buys back when X < L. The displayed percentage bounds use the signal close as their common starting level. The next daily and month-end reviews use actual XNYS session closes.
+
+GitHub Actions checks the published ledgers after collection. Starting after the December 4 closing baseline, a model or trend target change opens one issue per ETF and close, assigned to the repository owner. The next exchange opening receipt triggers a second issue with the matched account’s side, shares, price, commission and slippage. It reconciles share balances and costs before reporting the fill. A mismatch is flagged in that issue. The updater recognizes previously delivered issues even after closure. A missed signal, unchanged target or dividend reinvestment produces no change notice. The existing collection alerts still cover missing receipts. Delivery to email or mobile follows the owner’s GitHub notification settings.
+
+Dates and times follow America/New_York. The collector waits for its 20-minute market-data delay and can publish later if the source or scheduled runner is late. Weekends and exchange holidays have no simulated session. Early closes move collection forward to the shortened session. [NYSE trading hours and holidays](https://www.nyse.com/trade/hours-calendars)

@@ -112,3 +112,56 @@
   color: #405772;
   margin-bottom: 6px;
 }
+.signal-basis {
+  background: #f2f6fa;
+  border-left: 2px solid #8ca3bd;
+  padding: 10px 12px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.signal-model,
+.signal-values {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.signal-model {
+  justify-content: space-between;
+}
+.signal-model strong {
+  font-size: 18px;
+  margin-left: 4px;
+}
+.signal-scale {
+  height: 4px;
+  position: relative;
+  background: #d3deea;
+  margin: 7px 0 12px;
+}
+.signal-scale i {
+  display: block;
+  height: 100%;
+  background: #466d96;
+}
+.signal-scale b {
+  position: absolute;
+  top: -2px;
+  height: 8px;
+  border-left: 2px solid #172e48;
+}
+.trend-reading p {
+  margin: 4px 0;
+}
+.signal-values {
+  color: #405770;
+  font-variant-numeric: tabular-nums;
+}
+.trend-reading .next-condition {
+  margin: 9px 0 5px;
+  font-weight: 600;
+}
+.signal-basis summary {
+  cursor: pointer;
+  color: #31577a;
+}

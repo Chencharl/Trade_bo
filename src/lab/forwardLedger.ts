@@ -78,6 +78,29 @@ async function read(url: string, signal: AbortSignal) {
   return response.json()
 }
 
+export async function loadSignalSnapshot<T>(
+  etf: SymbolName,
+  signal: AbortSignal,
+  matches: (value: T) => boolean,
+): Promise<T> {
+  const file = 'signal-' + etf.toLowerCase() + '.json'
+  const url = ledger.replace('ledger.json', file)
+  const rev = '?v=' + Math.floor(Date.now() / 60000)
+  try {
+    const value = await read(url + rev, signal)
+    if (matches(value)) return value
+  } catch (error) {
+    if (signal.aborted) throw error
+  }
+  const ref = await read(branchApi + rev, signal)
+  const sha = ref?.object?.sha
+  if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha))
+    throw Error('Missing evidence revision')
+  const value = await read(url.replace('/forward-data/', '/' + sha + '/'), signal)
+  if (!matches(value)) throw Error('Different closing receipt')
+  return value
+}
+
 function readableEvent(e: Event) {
   if (
     !e ||

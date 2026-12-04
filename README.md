@@ -4,7 +4,7 @@ I built TradeBo to study one question: when a strategy sells to avoid a loss, do
 
 **[Latest paper-trading update](https://chencharl.github.io/Trade_bo/#lab-etf-reviews)** · [Compare the two funds](https://chencharl.github.io/Trade_bo/#lab-etfs) · [SPY opening receipts](https://chencharl.github.io/Trade_bo/#lab-forward) · [Explore the historical test](https://chencharl.github.io/Trade_bo/#lab-spy-daily)
 
-The latest update shows each strategy’s simulated opening trade, its after-cost result against holding the same ETF, and the position set by the close for the next open.
+Open SPY and VTI side by side to see what each strategy will hold at the next New York open and why. Each card shows the model’s distance from its cutoff, the monthly trend condition, and the last simulated trade. When a position changes, TradeBo sends the owner a GitHub notification and checks the fill after the next exchange opening.
 
 Three simulated accounts start with $10,000 each. One follows the frozen model, one follows the monthly trend filter, and one holds SPY. Starting November 30, 2026, TradeBo publishes each signal after the New York close and prices any resulting order at the next regular open. The [December 3 opening review](https://chencharl.github.io/Trade_bo/?opening=2026-12-03#lab-forward) shows what each account traded and how much of its lead or shortfall came from overnight prices and trading costs. [Forward-test rules and public receipts](docs/STRATEGY_SPY_FORWARD.md)
 

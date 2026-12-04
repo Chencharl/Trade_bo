@@ -12,15 +12,52 @@ test('Friday receipts show the Monday paper plan even when the review archive is
     ['vti', vti],
   ] as const) {
     r.events = r.events.slice(0, 4)
+    const friday = r.events[3]
+    if (friday.phase === 'close' && friday.signal) friday.signal.probability = 0.4
     r.nextObservation = '2026-12-07T14:50:00Z'
     await page.route('**/forward-data/' + s + '.json*', (route) => route.fulfill({ json: r }))
   }
+  const close = spy.events[3]
+  if (close.phase !== 'close' || !close.signal) throw Error('Missing close fixture')
+  const evidence = {
+    version: 'etf-signal-evidence-1',
+    symbol: 'SPY',
+    close: close.date,
+    recordedAt: close.recordedAt,
+    nextOpenAt: close.nextOpenAt,
+    dailyReview: '2026-12-07T21:00:00Z',
+    monthlyReview: '2026-12-31T21:00:00Z',
+    signal: close.signal,
+    trend: {
+      monthEnd: '2026-11-30',
+      branch: 'negative-return',
+      nextRule: 'empty-band',
+      threeMonth: -0.04,
+      aboveMean: 0.003,
+      floor: 0.05,
+      ceiling: 0.01,
+    },
+  }
+  await page.route('**/forward-data/signal-spy.json*', (r) => r.fulfill({ json: evidence }))
+  await page.route('**/forward-data/signal-vti.json*', (r) => r.fulfill({ json: evidence })) // Wrong ETF.
+  await page.route('**/git/ref/heads/forward-data*', (r) => r.fulfill({ status: 503 }))
   await page.route('**/reviews/index.json*', (r) => r.fulfill({ status: 503 }))
   await page.goto('/#lab-etf-reviews')
   const panel = page.getByRole('region', { name: 'Latest paper-trading update' })
   const fund = panel.getByRole('article', { name: 'SPY latest paper session' })
   await expect(fund).toContainText('2026-12-07 09:30:00 ET')
   await expect(fund).toContainText('Sell to cash')
+  await expect(fund).toContainText('The trend rule cannot sell at the next month-end')
+  await expect(fund).toContainText('10.00 pp below the 50.00% cutoff')
+  const control = fund.locator('summary').filter({ hasText: 'Thresholds and review times' })
+  await control.focus()
+  await control.press('Enter')
+  await expect(fund.getByText(/at least.*5.00%.*at most.*1.00%/)).toBeVisible()
+  await expect(fund).toContainText('2026-12-31 16:00:00 ET')
+  const other = panel.getByRole('article', { name: 'VTI latest paper session' })
+  await expect(other).toContainText('Waiting for trend evidence matching this close')
+  await expect(other).not.toContainText('The trend rule cannot sell')
+
   await expect(fund).toContainText('Buy at the open')
   await expect(fund.getByRole('row', { name: /Model/ })).toContainText('+$996.70')
   await expect(fund.getByRole('row', { name: /Model/ })).toContainText('Cost $3.00')
@@ -46,6 +83,8 @@ test('an open fill is visible before closing P&L and a missed signal never offer
   await page.goto('/#lab')
   const fund = page.getByRole('article', { name: 'SPY latest paper session' })
   await expect(fund).toContainText('Day P&L is pending')
+  await expect(fund).toContainText('Signal used at the open')
+  await expect(fund).toContainText('Model score')
   await expect(fund.getByRole('row', { name: /Model/ })).toContainText('Sold')
   await expect(
     fund.getByRole('row', { name: /Model/ }).getByText('—', { exact: true }),
@@ -56,6 +95,7 @@ test('an open fill is visible before closing P&L and a missed signal never offer
   await page.clock.setFixedTime(new Date('2026-12-08T16:30:00Z'))
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(fund).toContainText('Close signal missed')
+  await expect(fund).not.toContainText('Model score')
   await expect(fund).toContainText('Receipt overdue')
   await expect(fund).not.toContainText('Buy at the open')
 })

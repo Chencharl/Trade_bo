@@ -70,6 +70,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/spy_forward_publish.py "$LEDGER" "$RUNNER_TEMP/previous.json" --symbol "$SYMBOL"
+      - name: Publish the evidence behind the latest signal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/etf_signal_evidence.py "$LEDGER" --symbol "$SYMBOL" --publish
       - name: Attach the verified opening balances and costs
         run: cat "$RUNNER_TEMP/opening-review.md" >> "$GITHUB_STEP_SUMMARY"
 
@@ -124,3 +128,9 @@ jobs:
           options=()
           if [[ "$RECORD_RESULT" != success ]]; then options+=(--failed); fi
           python3 scripts/spy_forward_ops.py notify --symbol "$SYMBOL" "${options[@]}"
+      - name: Notify the owner of changed targets and reconcile their simulated fills
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYMBOL: ${{ matrix.symbol }}
+        run: python3 scripts/etf_signal_alerts.py --symbol "$SYMBOL"

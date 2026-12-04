@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { latestSession } from './etfComparison'
 import { ledger, vtiLedger, time, type SymbolName } from './forwardLedger'
 import { useForwardLedger } from './useForwardLedger'
-import { money, pct, type Text } from './spyDaily'
+import SignalBasis from './SignalBasis'
+import { money, type Text } from './spyDaily'
 import { dollars } from './LaunchRecap'
 import './latest-positions.css'
 
@@ -23,6 +24,7 @@ function Fund({ symbol, t }: { symbol: SymbolName; t: Text }) {
   }, [data])
   const receipt = session?.last
   const next = session?.next
+  const close = data?.events.filter((e) => e.phase === 'close').at(-1)
   const late = data && Date.now() >= Date.parse(data.nextObservation) + 30 * 60000
   return (
     <article
@@ -81,12 +83,6 @@ function Fund({ symbol, t }: { symbol: SymbolName; t: Text }) {
                   )}
                 </p>
               )}
-              {next.signal && (
-                <small className="position-caption">
-                  {t('Model score', '模型分数')} {pct(next.signal.probability)} ·{' '}
-                  {t('Invested at or above', '持仓阈值 ≥')} {pct(data.protocol.threshold!)}
-                </small>
-              )}
             </>
           ) : (
             <p className="position-caption">
@@ -96,6 +92,22 @@ function Fund({ symbol, t }: { symbol: SymbolName; t: Text }) {
               )}{' '}
               · {time(data.nextObservation)}
             </p>
+          )}
+          {close?.signal && (
+            <>
+              {!next && (
+                <small className="position-caption">
+                  {t('Signal used at the open', '本次开盘所用信号')} · {close.date}
+                </small>
+              )}
+              <SignalBasis
+                key={close.recordedAt}
+                symbol={symbol}
+                close={close}
+                threshold={data.protocol.threshold!}
+                t={t}
+              />
+            </>
           )}
           {session.day && (
             <table aria-label={symbol + ' ' + t('session results', '当日结果')}>
@@ -187,6 +199,11 @@ export default function LatestPositions({ t }: { t: Text }) {
         <Fund symbol="SPY" t={t} />
         <Fund symbol="VTI" t={t} />
       </div>
+      <small className="position-source">
+        <a href="https://github.com/Chencharl/Trade_bo/issues?q=is%3Aissue%20in%3Atitle%20paper">
+          {t('Signal changes and opening checks on GitHub', '在 GitHub 查看变仓提醒与开盘核对')}
+        </a>
+      </small>
     </section>
   )
 }
