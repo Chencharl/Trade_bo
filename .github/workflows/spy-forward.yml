@@ -74,6 +74,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/etf_signal_evidence.py "$LEDGER" --symbol "$SYMBOL" --publish
+      - name: Publish thresholds for the recorded open and reconcile closing signals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/etf_open_monitor.py "$LEDGER" --symbol "$SYMBOL" --publish
       - name: Attach the verified opening balances and costs
         run: cat "$RUNNER_TEMP/opening-review.md" >> "$GITHUB_STEP_SUMMARY"
 

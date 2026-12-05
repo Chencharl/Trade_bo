@@ -15,6 +15,7 @@ const currentRoute = () =>
   ['#lab-spy-daily', '#lab-spy-costs'].includes(window.location.hash)
     ? 'daily'
     : window.location.hash === '#lab' ||
+        window.location.hash === '#lab-open' ||
         window.location.hash === '#lab-stress' ||
         window.location.hash === '#lab-forward' ||
         window.location.hash === '#lab-etfs' ||
@@ -110,6 +111,7 @@ function Root() {
     <>
       {(route === 'daily' ||
         route === '#lab' ||
+        route === '#lab-open' ||
         route === '#lab-stress' ||
         route === '#lab-forward' ||
         route === '#lab-etfs' ||
@@ -118,6 +120,7 @@ function Root() {
         <Suspense fallback={<p>Opening Strategy Lab…</p>}>
           <SpyDailyPage
             latest={route === '#lab' || route === '#lab-etf-reviews'}
+            observed={route === '#lab-open'}
             stress={route === '#lab-stress'}
             forward={route === '#lab-forward'}
             paired={route === '#lab-etfs'}

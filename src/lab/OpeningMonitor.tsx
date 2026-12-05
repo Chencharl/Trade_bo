@@ -1,0 +1,318 @@
+import { useCallback, useState } from 'react'
+import { ledger, time, vtiLedger, type SymbolName } from './forwardLedger'
+import { loadMonitor, rankMonitor, type Monitor, type Sale } from './openingMonitorData'
+import { pct, type Text } from './spyDaily'
+import { usePublicSnapshot } from './useForwardLedger'
+import './stress.css'
+import './opening-monitor.css'
+
+const usd = (v: number) => v.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
+const change = (v: number) => (v > 0 ? '+' : '') + pct(v)
+const score = (v: number) => (v < 0.5 && pct(v) === '50.00%' ? '<50.00%' : pct(v))
+const actions = {
+  sell: ['Sell at the next open', '下次开盘模拟卖出'],
+  hold: ['Continue holding', '继续持有'],
+  buy: ['Buy at the next open', '下次开盘模拟买入'],
+  cash: ['Stay in cash', '继续空仓'],
+  missed: ['Signal missed · carry position', '收盘信号漏记 · 延续原仓位'],
+} as const
+function useMonitor(symbol: SymbolName) {
+  const read = useCallback((signal: AbortSignal) => loadMonitor(symbol, signal), [symbol])
+  return usePublicSnapshot(read, rankMonitor)
+}
+
+function SaleReceipt({ sale, t }: { sale: Sale; t: Text }) {
+  return (
+    <div className="observed-sale">
+      <h4>
+        {t('Simulated sale', '模拟卖出')} · {time(sale.marketAt)}
+      </h4>
+      <p>
+        <b>{sale.shares.toFixed(4)}</b> {t('shares at', '股，成交价')} <b>{usd(sale.fill)}</b>
+      </p>
+      <dl>
+        <div>
+          <dt>
+            {t('Net P&L since entry', '建仓以来扣费盈亏')} · {sale.entry}
+          </dt>
+          <dd>{usd(sale.positionNet)}</dd>
+        </div>
+        <div>
+          <dt>{t('Signal close to sale, net', '信号收盘至卖出，扣费后')}</dt>
+          <dd>{usd(sale.overnightNet)}</dd>
+        </div>
+        <div>
+          <dt>{t('Prior close through sale, net', '触发日前收盘至卖出，扣费后')}</dt>
+          <dd>{usd(sale.sessionNet)}</dd>
+        </div>
+        <div>
+          <dt>{t('Sale commission / slippage', '卖出手续费 / 滑点')}</dt>
+          <dd>
+            {usd(sale.fee)} / {usd(sale.slip)}
+          </dd>
+        </div>
+      </dl>
+      <small>
+        {t('Fill recorded', '成交记录于')} {time(sale.recordedAt)}
+      </small>
+    </div>
+  )
+}
+
+function Card({
+  symbol,
+  report,
+  day,
+  t,
+}: {
+  symbol: SymbolName
+  report: Monitor | null
+  day: string
+  t: Text
+}) {
+  const item = report?.days[day],
+    open = item?.opening,
+    close = item?.closing,
+    cross = open?.firstBelow
+  const previousSale = item && report?.days[item.priorDay]?.sale
+  return (
+    <article
+      className="stress-fund observed-card"
+      aria-label={symbol + t(' opening monitor', ' 开盘跟踪')}
+    >
+      <header>
+        <h3>{symbol}</h3>
+        <span>{day || '—'} ET</span>
+      </header>
+      {!item ? (
+        <p>{t('Awaiting a matching session receipt.', '等待本交易日的回执。')}</p>
+      ) : (
+        <>
+          <div className="observed-stage">
+            <h4>{t('Observed opening', '实际开盘')}</h4>
+            {open ? (
+              <>
+                <p className="observed-price">
+                  <strong>{usd(open.price)}</strong>{' '}
+                  <span>
+                    {t('Gap', '跳空')} {change(open.gap)}
+                  </span>
+                </p>
+                <small>
+                  {t('Prior close', '前收盘')} {usd(item.priorPrice)} · {t('Recorded', '记录于')}{' '}
+                  {time(open.recordedAt)}
+                </small>
+              </>
+            ) : (
+              <>
+                <p>{t('Waiting for the opening print', '等待实际开盘价')}</p>
+                <small>
+                  {time(item.openAt)} · {t('Prior close', '前收盘')} {usd(item.priorPrice)}
+                </small>
+              </>
+            )}
+          </div>
+          <div className="observed-stage observed-threshold">
+            <h4>{t('Closing price for a score below 50%', '使收盘分数低于 50% 的首个价格')}</h4>
+            {!open ? (
+              <p>
+                {t(
+                  'Calculated when this ETF’s opening receipt arrives.',
+                  '这只 ETF 的开盘回执到达后自动计算。',
+                )}
+              </p>
+            ) : (
+              <>
+                {cross ? (
+                  cross.precedingPrice === null ? (
+                    <p>
+                      <b>{usd(open.price)}</b> ·{' '}
+                      {t(
+                        'Already below 50% if the close equals the open.',
+                        '若以开盘价收盘，分数已低于 50%。',
+                      )}
+                    </p>
+                  ) : (
+                    <p>
+                      <strong>{usd(cross.price)}</strong> · {t('down', '较开盘下跌')}{' '}
+                      {usd(open.price - cross.price)} ({pct(-cross.move)}) <br />
+                      <small>
+                        {t('Model score at this price', '该收盘价对应分数')} {score(cross.score)} ·{' '}
+                        {t('At the previous price', '上一档')} {usd(cross.precedingPrice)} /{' '}
+                        {score(cross.precedingScore!)}
+                      </small>
+                    </p>
+                  )
+                ) : (
+                  <p>
+                    <b>{t('No trigger in the tested range', '已测范围内无触发价')}</b>
+                    <br />
+                    <small>
+                      {t('Tested from the open down to', '从开盘向下逐美分测至')}{' '}
+                      {usd(open.lowestPrice)} ({change(open.lowestPrice / open.price - 1)})
+                    </small>
+                  </p>
+                )}
+                <small>
+                  {t('Score if the price closes at the open', '若以开盘价收盘，分数为')}{' '}
+                  {score(open.flatScore)}
+                  {open.shares === 0 ? t(' · Account holds cash', ' · 账户当前空仓') : ''}
+                </small>
+                {Date.parse(open.preparedAt) >= Date.parse(item.closeAt) && (
+                  <small>
+                    {t(
+                      'Opening scenario reconstructed after the close.',
+                      '此开盘情景为收盘后复算。',
+                    )}
+                  </small>
+                )}
+              </>
+            )}
+          </div>
+          <div className="observed-stage">
+            <h4>{t('Closing check', '收盘核对')}</h4>
+            {close ? (
+              <>
+                <p>
+                  <b>{t(actions[close.action][0], actions[close.action][1])}</b>
+                </p>
+                <div>
+                  {t('Recorded close', '实际收盘')} {usd(close.price)} ·{' '}
+                  {t('Change from open', '较开盘')} {change(close.change)}
+                </div>
+                <p>
+                  {close.actual === null ? (
+                    t('No official score recorded.', '未记录正式分数。')
+                  ) : (
+                    <>
+                      {t('Recorded score', '回执分数')} <b>{score(close.actual)}</b> ·{' '}
+                      {t('Recalculated', '条件重算')} {score(close.modeled)}{' '}
+                      <strong>
+                        {close.agrees ? t('· Matched', '· 一致') : t('· Mismatch', '· 不一致')}
+                      </strong>
+                    </>
+                  )}
+                </p>
+                <small>
+                  {t('Recorded', '记录于')} {time(close.recordedAt)}
+                </small>
+              </>
+            ) : (
+              <p>
+                {t('Awaiting the close', '等待收盘')} · {time(item.closeAt)}
+              </p>
+            )}
+          </div>
+          {item.sale ? (
+            <SaleReceipt sale={item.sale} t={t} />
+          ) : close?.action === 'sell' ? (
+            <p>
+              {t('Sale pending', '模拟卖出待成交')} · {time(item.nextOpenAt)}
+            </p>
+          ) : null}
+          {previousSale && previousSale.day === day && (
+            <details open>
+              <summary>
+                {t('Sale from the preceding signal', '上次收盘信号在本次开盘的成交')}
+              </summary>
+              <SaleReceipt sale={previousSale} t={t} />
+            </details>
+          )}
+          <a className="observed-source" href={symbol === 'SPY' ? ledger : vtiLedger}>
+            {t('Original receipts', '原始回执')}
+          </a>
+        </>
+      )}
+    </article>
+  )
+}
+
+export default function OpeningMonitor({ t }: { t: Text }) {
+  const spy = useMonitor('SPY'),
+    vti = useMonitor('VTI')
+  const dates = Array.from(
+    new Set([...Object.keys(spy.data?.days ?? {}), ...Object.keys(vti.data?.days ?? {})]),
+  ).sort()
+  const [choice, choose] = useState(() => new URLSearchParams(location.search).get('session') || '')
+  const today = time(new Date().toISOString()).slice(0, 10)
+  const day = choice || dates.find((d) => d >= today) || dates.at(-1) || ''
+  const lastWithOpen = dates
+    .filter((d) => d < day && (spy.data?.days[d]?.opening || vti.data?.days[d]?.opening))
+    .at(-1)
+  return (
+    <section
+      className="stress-study observed"
+      aria-label={t('Recorded opening thresholds', '实际开盘减仓条件')}
+    >
+      <div className="stress-heading">
+        <div>
+          <h2>{t('From the opening print to the sale', '从实际开盘到模拟卖出')}</h2>
+          <p>
+            {t(
+              'Each ETF uses its own recorded opening gap. The closing receipt determines the next simulated order.',
+              '自动填入两只 ETF 各自的真实跳空。开盘后看条件价，收盘核对正式分数，下一交易日开盘查看模拟成交。',
+            )}
+          </p>
+        </div>
+        <label>
+          {t('Session (ET)', '交易日（美东）')}{' '}
+          <select value={choice} onChange={(e) => choose(e.target.value)}>
+            <option value="">{t('Follow the session', '自动跟随交易日')}</option>
+            {choice && !dates.includes(choice) && <option value={choice}>{choice}</option>}
+            {dates
+              .slice()
+              .reverse()
+              .map((d) => (
+                <option key={d}>{d}</option>
+              ))}
+          </select>
+        </label>
+      </div>
+      <p className="observed-note">
+        {t(
+          'Receipts are collected at least 20 minutes after each exchange open or close.',
+          '开盘、收盘回执均在交易所对应时点至少 20 分钟后采集。',
+        )}{' '}
+        {lastWithOpen && !spy.data?.days[day]?.opening && !vti.data?.days[day]?.opening && (
+          <button onClick={() => choose(lastWithOpen)}>
+            {t('View completed session', '查看上一交易日')} {lastWithOpen}
+          </button>
+        )}
+      </p>
+      {(
+        [
+          ['SPY', spy],
+          ['VTI', vti],
+        ] as const
+      ).map(([s, r]) =>
+        r.error ? (
+          <p key={s}>
+            {s} · {t('Refresh failed.', '更新失败。')}{' '}
+            <button onClick={r.retry}>{t('Reload opening receipts', '重载开盘回执')}</button>
+          </p>
+        ) : r.data && Date.now() > Date.parse(r.data.nextObservation) + 30 * 60000 ? (
+          <p key={s}>
+            {s} · {t('Receipt overdue. Expected', '回执延迟，原预计时间')}{' '}
+            {time(r.data.nextObservation)}
+          </p>
+        ) : null,
+      )}
+      <div className="stress-pair">
+        <Card symbol="SPY" report={spy.data} day={day} t={t} />
+        <Card symbol="VTI" report={vti.data} day={day} t={t} />
+      </div>
+      <details className="stress-method">
+        <summary>{t('How the price is checked', '条件价与盈亏口径')}</summary>
+        <p>
+          {t(
+            'Starting at the exact open, test lower closing prices one cent at a time through a 20% decline. The first score strictly below 50% is shown. A larger decline can produce a different decision. Ex-date distributions enter the frozen model. A sale uses the matched paper account, with 1 bp commission and 2 bp slippage. Position P&L includes entry costs and earned distributions.',
+            '先测实际开盘价，再逐美分向下测试至下跌 20%，显示首次使分数严格低于 50% 的收盘价。更低的价格可能得到不同结果。模型计入除息分配。模拟卖出采用配对账户的持股数，扣除 1 基点手续费及 2 基点滑点。建仓以来盈亏计入建仓成本和应得分红。',
+          )}
+        </p>
+      </details>
+      <a className="stress-entry" href="#lab-stress">
+        {t('Compare with hypothetical price paths →', '对照假设下跌路径 →')}
+      </a>
+    </section>
+  )
+}

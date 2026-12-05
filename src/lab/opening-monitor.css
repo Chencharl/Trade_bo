@@ -1,0 +1,42 @@
+.observed .observed-stage {
+  border-top: 1px solid #d8e1e9;
+  padding: 10px 0;
+}
+.observed .observed-stage h4,
+.observed .observed-sale h4 {
+  margin: 0 0 4px;
+  color: #395770;
+  font-size: 13px;
+}
+.observed .observed-card header {
+  margin-bottom: 12px;
+}
+.observed small {
+  display: block;
+  color: #466079;
+}
+.observed .observed-price strong,
+.observed .observed-threshold p > strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.observed .observed-price span {
+  margin-left: 6px;
+}
+.observed .observed-threshold {
+  background: #edf3f8;
+  padding: 10px 12px;
+}
+.observed .observed-sale {
+  background: #f1f5f8;
+  padding: 10px 12px;
+  margin: 6px 0;
+}
+.observed .observed-note,
+.observed-source {
+  font-size: 13px;
+}
+.observed .observed-stage div,
+.observed .observed-sale {
+  font-size: 14px;
+}

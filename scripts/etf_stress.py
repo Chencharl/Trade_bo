@@ -66,20 +66,20 @@ def extract_paths():
     return data
 
 
-def projected_scores(rows, model, g, r):
+def projected_scores(rows, model, g, r, distribution_ratio=0.0):
     import numpy as np
 
     # The eight frozen features for the next close. All grid cells share the
     # same 20 prior daily returns and lookback levels, never a later bar.
     _, idx = observations(rows)
-    total = (1 + g) * (1 + r) - 1
+    total = (1 + g) * (1 + r) - 1 + distribution_ratio
     prior = idx[-20:] / idx[-21:-1] - 1
     recent = np.column_stack([np.broadcast_to(prior, (len(total), 20)), total])
     features = np.column_stack(
         [
             *[idx[-1] * (1 + total) / idx[-n] - 1 for n in (1, 5, 21, 63, 126)],
             recent.std(axis=1, ddof=1),
-            g,
+            g + distribution_ratio,
             r,
         ]
     )

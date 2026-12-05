@@ -46,3 +46,15 @@ python scripts/etf_stress.py /tmp/tradebo-stress-ledgers --output /tmp/tradebo-s
 ```
 
 The dated report ships with the site. After each new common close, GitHub Actions rebuilds the latest report from the two verified ledgers. The following six trading sessions use the exchange calendar, including holidays and early closes. If only one receipt has arrived, the latest common snapshot keeps its original date. [Dated report](../public/research/etf-stress-2026-12-04.json) · [Latest published snapshot](https://github.com/Chencharl/Trade_bo/blob/forward-data/stress.json)
+
+## Recorded opening monitor
+
+[Open the monitor](https://chencharl.github.io/Trade_bo/#lab-open) or [follow the December 7 session](https://chencharl.github.io/Trade_bo/?session=2026-12-07#lab-open). Each fund updates from its own verified trading receipts. A pending session contains its exchange dates and previous close. Once the collector records the regular-session opening, the page fills in the observed open and its unrounded price gap. The collector waits at least 20 minutes and the first scheduled regular opening check is 09:53 New York time. Early closes and holidays follow XNYS.
+
+The calculation version is `etf-observed-open-1`. With previous closing level P, actual opening level O, candidate closing level C and ex-date distribution D, the daily total return is (C + D) / P − 1, the model overnight feature is (O + D) / P − 1, and intraday return is C / O − 1. The displayed price gap is O / P − 1. The frozen model uses the preceding return history plus that candidate close. The scan starts at the exact opening price and tests every lower whole-cent close through a 20% decline. It reports the first score strictly below 50%, its price and the preceding sampled score. The response can be nonmonotonic. If the score is already below 50% at the opening price, a flat close qualifies. An empty range states how far the scan reached.
+
+The updater preserves the opening calculation and preparation time as later receipts arrive. The page labels a reconstruction prepared after the session closed. At the close, it evaluates the opening conditions at the exact recorded close, compares the score and target to the official receipt within 1e−10, and displays mismatches or a missed signal. Only a recorded target change triggers the existing owner-assigned GitHub alert. Signal and fill times are displayed in Eastern time.
+
+A model sale belongs to the signal day and also appears on the following opening day. The matched account sells its actual paper shares at the observed opening price less 2 bp and pays 1 bp commission on fill value. The position result sums daily marked net gains and losses from entry through the signal close, then adds the final overnight move and ex-date entitlement less the sale costs. It includes entry costs and any interim reinvestment. The receipt also gives the result since the signal close and since the preceding close. A receipt delayed for one fund leaves the other fund available.
+
+![December 4 closing-score reconciliation from each ETF’s actual opening print.](etf-observed-open.png)

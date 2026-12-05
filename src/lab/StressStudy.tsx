@@ -513,6 +513,9 @@ export default function StressStudy({ t }: { t: Text }) {
           </select>
         </label>
       </div>
+      <a className="stress-entry" href="#lab-open">
+        {t('Use actual SPY and VTI opens automatically →', '自动使用 SPY 和 VTI 的实际开盘价 →')}
+      </a>
       <Snapshot key={String(pinned)} pinned={pinned} t={t} />
       <small className="stress-foot">
         {t(

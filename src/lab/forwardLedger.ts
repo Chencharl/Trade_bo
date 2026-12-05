@@ -83,7 +83,14 @@ export async function loadSignalSnapshot<T>(
   signal: AbortSignal,
   matches: (value: T) => boolean,
 ): Promise<T> {
-  const file = 'signal-' + etf.toLowerCase() + '.json'
+  return loadFundSnapshot('signal-' + etf.toLowerCase() + '.json', signal, matches)
+}
+
+export async function loadFundSnapshot<T>(
+  file: string,
+  signal: AbortSignal,
+  matches: (value: T) => boolean,
+): Promise<T> {
   const url = ledger.replace('ledger.json', file)
   const rev = '?v=' + Math.floor(Date.now() / 60000)
   try {

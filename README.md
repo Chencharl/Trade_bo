@@ -2,9 +2,11 @@
 
 I built TradeBo to study one question: when a strategy sells to avoid a loss, does it buy back in time for the recovery? Strategy Lab follows the money from the signal at the close to the trade at the next open. You can see what staying in cash saved, what it cost, and how simply holding the market would have worked out.
 
-**[Latest paper-trading update](https://chencharl.github.io/Trade_bo/#lab-etf-reviews)** · [Stress-test the next open](https://chencharl.github.io/Trade_bo/#lab-stress) · [Compare the two funds](https://chencharl.github.io/Trade_bo/#lab-etfs) · [SPY opening receipts](https://chencharl.github.io/Trade_bo/#lab-forward) · [Explore the historical test](https://chencharl.github.io/Trade_bo/#lab-spy-daily)
+**[Actual opening gaps and closing thresholds](https://chencharl.github.io/Trade_bo/#lab-open)** · **[Latest paper-trading update](https://chencharl.github.io/Trade_bo/#lab-etf-reviews)** · [Stress-test the next open](https://chencharl.github.io/Trade_bo/#lab-stress) · [Compare the two funds](https://chencharl.github.io/Trade_bo/#lab-etfs) · [SPY opening receipts](https://chencharl.github.io/Trade_bo/#lab-forward) · [Explore the historical test](https://chencharl.github.io/Trade_bo/#lab-spy-daily)
 
 Open SPY and VTI side by side to see what each strategy will hold at the next New York open and why. Each card shows the model’s distance from its cutoff, the monthly trend condition, and the last simulated trade. When a position changes, TradeBo sends the owner a GitHub notification and checks the fill after the next exchange opening.
+
+The opening monitor fills in each ETF’s recorded gap, finds the first cent price with a closing score below 50%, and checks it against the official closing signal. Select the signal day to see the next simulated sale and net P&L since entry.
 
 In the stress test, choose a past sell-off or enter your own opening gap and intraday move. The two charts show when each model would sell and what that delay would cost on your position. [December 4 starting positions and results](docs/STRATEGY_ETF_STRESS.md)
 

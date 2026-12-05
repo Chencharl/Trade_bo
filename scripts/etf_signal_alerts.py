@@ -4,6 +4,7 @@ import argparse
 from datetime import datetime
 from math import isclose
 
+from etf_model_sales import model_sales
 from etf_session_reviews import fund_days
 from spy_forward_ops import LEDGERS, NY, REPO, bot_issue_titles, gh, read_public
 
@@ -48,7 +49,12 @@ def notices(report, symbol):
     previous = {"model": 0, "trend": 0}
     holdings = dict.fromkeys(NAMES, 0.0)
     messages = {}
-    for fund in fund_days(report, symbol).values():
+    days = fund_days(report, symbol)
+    try:
+        sales = model_sales(report, days)
+    except ValueError:
+        sales = {}
+    for fund in days.values():
         signal, opening = fund["signal"], fund["open"]
         targets = signal["targets"]
         day = signal["marketAt"][:10]
@@ -67,6 +73,10 @@ def notices(report, symbol):
             lines.append(
                 f"\nModel score {signal['probability']:.2%}; holding cutoff 50%."
             )
+            if "model" in changed:
+                lines.append(
+                    f"[Observed opening and closing score](https://chencharl.github.io/Trade_bo/?session={day}#lab-open)"
+                )
             messages[f"{symbol} paper signal · {day} close"] = "\n".join(lines)
             if opening:
                 lines = [
@@ -78,6 +88,17 @@ def notices(report, symbol):
                     fill_line(k, targets[k], opening, report["protocol"], holdings[k])
                     for k in changed
                 )
+                if "model" in changed and not targets["model"]:
+                    sale = sales.get(day)
+                    if sale:
+                        lines.append(
+                            f"Model position since {sale['entry']}: net P&L ${sale['positionNet']:+,.2f}. Since the signal close: ${sale['overnightNet']:+,.2f}."
+                        )
+                        lines.append(
+                            f"[Opening receipt and P&L](https://chencharl.github.io/Trade_bo/?session={day}#lab-open)"
+                        )
+                    else:
+                        lines.append("Model sale P&L is awaiting reconciliation.")
                 messages[
                     f"{symbol} paper fill check · {opening['marketAt'][:10]} open"
                 ] = "\n".join(lines)
