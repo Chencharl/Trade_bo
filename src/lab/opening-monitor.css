@@ -173,3 +173,109 @@
   stroke: white;
   stroke-width: 0.8;
 }
+.episode-highlight {
+  fill: #f6dfb2;
+  fill-opacity: 0.64;
+  pointer-events: none;
+}
+.episode-review {
+  container-type: inline-size;
+  margin-top: 9px;
+  border-top: 1px solid #dbe3eb;
+  padding-top: 8px;
+}
+.episode-review h5 {
+  font-size: 14px;
+  margin: 0 0 6px;
+  color: #263f57;
+}
+.episode-review h5 span,
+.episode-empty {
+  color: #52687b;
+}
+.episode-review .episode-empty {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.episode-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1.05fr 1fr 1fr 0.95fr;
+  align-items: center;
+  gap: 4px;
+  text-align: right;
+}
+.episode-grid > span:first-child,
+.episode-grid > span:nth-child(2) {
+  text-align: left;
+}
+.episode-head {
+  font-size: 11px;
+  color: #465e72;
+  padding: 0 6px 4px;
+}
+.episode-review ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.episode-review button.episode-grid {
+  width: 100%;
+  padding: 7px 6px;
+  margin: 0;
+  background: white;
+  color: #273f55;
+  border: 0;
+  border-top: 1px solid #e1e7ed;
+  border-radius: 0;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.episode-review button.episode-grid[aria-pressed='true'] {
+  background: #fcf3df;
+  box-shadow: inset 3px 0 #906012;
+}
+.episode-review button.episode-grid:hover {
+  background: #edf2f7;
+}
+.episode-review button.episode-grid:focus-visible {
+  outline: 2px solid #365d86;
+  outline-offset: -2px;
+}
+.episode-review .episode-grid small {
+  display: none;
+}
+.episode-detail {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 6px;
+}
+.episode-detail strong {
+  font-weight: 600;
+}
+@container (max-width:360px) {
+  .episode-review .episode-head {
+    display: none;
+  }
+  .episode-review button.episode-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    text-align: left;
+  }
+  .episode-review .episode-grid small {
+    display: block;
+    font-weight: 400;
+    font-size: 10px;
+  }
+  .episode-review .episode-value {
+    min-height: 1.2em;
+    display: block;
+  }
+}
+
+.episode-start {
+  fill: none;
+  stroke: #8b5813;
+  stroke-width: 1.4;
+  pointer-events: none;
+}

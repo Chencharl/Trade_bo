@@ -26,8 +26,8 @@ function result(row: IntradayDay | undefined, c: IntradayClose, t: Text) {
       : t('No sampled warning or formal sale.', '盘中样本无预警，收盘也未减仓。')
   if (c.action === 'sell')
     return t(
-      'Confirmed at the close. A paper sale is scheduled.',
-      '预警已确认：收盘正式减仓，安排下次开盘模拟卖出。',
+      'The closing signal scheduled a paper sale at the next open.',
+      '收盘正式减仓，安排下次开盘模拟卖出。',
     )
   if (c.action === 'cash')
     return t(
@@ -35,8 +35,8 @@ function result(row: IntradayDay | undefined, c: IntradayClose, t: Text) {
       '收盘仍低于 50%，账户原已空仓，没有新增减仓。',
     )
   return t(
-    'The score recovered to the holding range. The warning did not become a sale.',
-    '收盘分数回到持仓区间，本次预警未转为正式减仓。',
+    'The closing score was in the holding range. No sale was scheduled.',
+    '收盘分数处于持仓区间，当日未安排卖出。',
   )
 }
 

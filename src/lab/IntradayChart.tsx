@@ -1,3 +1,5 @@
+import WarningEpisodeReview from './WarningEpisodeReview'
+import { warningEpisodes, warningReviewVersion } from './warningEpisodes'
 import { useCallback, useMemo, useState } from 'react'
 import { time, type SymbolName } from './forwardLedger'
 import { pct, type Text } from './spyDaily'
@@ -56,7 +58,9 @@ export default function IntradayChart({
   batches,
   t,
 }: Props & { batches?: Batch[] }) {
-  const { readings, crossings, broken } = useMemo(() => sessionPath(batches ?? []), [batches])
+  const path = useMemo(() => sessionPath(batches ?? []), [batches])
+  const { readings, crossings } = path
+  const [choice, choose] = useState<number | null>(null)
   const [batchChoice, setBatch] = useState('')
   const batch = batches?.find((b) => b.at === batchChoice) ?? batches?.at(-1)
   const start = Date.parse(openAt),
@@ -74,19 +78,11 @@ export default function IntradayChart({
     max = hi + pad
   const yPrice = (n: number) => 93 - ((n - min) / (max - min)) * 64
   const yScore = (n: number) => 210 - n * 78
-  const first = crossings[0],
-    back = crossings[1],
-    last = readings.filter((p) => p.score !== null).at(-1)
-  const recoveredAtClose = Boolean(first && !back && close?.actual != null && close.actual >= 0.5)
-  const ending = back?.point ?? (recoveredAtClose ? { at: end } : last)
-  const duration = first && ending ? (ending.at - first.point.at) / 60000 : 0
-  const durationText =
-    duration < 1 && duration > 0
-      ? Math.round(duration * 60) + t(' sec', ' 秒')
-      : Number(duration.toFixed(1)) + t(' min', ' 分钟')
-  const gap = back
-    ? back.uncertain
-    : broken || Boolean(recoveredAtClose && last && end - last.at > 60000)
+  const episodes = useMemo(
+    () => warningEpisodes(path, end, close, closePrice),
+    [path, end, close, closePrice],
+  )
+  const selected = episodes.find((e) => e.index === choice) ?? episodes.at(-1)
   const middle = Math.round((start + end) / 2 / 3600000) * 3600000
   const ticks = [start, middle, end]
   function line(metric: 'price' | 'score', y: (v: number) => number) {
@@ -128,6 +124,7 @@ export default function IntradayChart({
   return (
     <div
       className="session-history"
+      data-calculation={warningReviewVersion}
       aria-label={symbol + t(' session history', ' 盘中历史')}
       role="group"
     >
@@ -142,6 +139,25 @@ export default function IntradayChart({
           )
         }
       >
+        {selected && (
+          <g
+            className="episode-highlight"
+            data-start={new Date(selected.start.at).toISOString()}
+            aria-hidden="true"
+          >
+            {selected.spans.map(({ from, to }, i) => (
+              <g key={i} data-from={from} data-to={to}>
+                <rect x={x(from) - 1} y="26" width={Math.max(2, x(to) - x(from) + 1)} height="68" />
+                <rect
+                  x={x(from) - 1}
+                  y="130"
+                  width={Math.max(2, x(to) - x(from) + 1)}
+                  height="82"
+                />
+              </g>
+            ))}
+          </g>
+        )}
         {ticks.map((at, i) => (
           <g key={at}>
             <line x1={x(at)} x2={x(at)} y1="25" y2="210" className="time-grid" />
@@ -190,6 +206,16 @@ export default function IntradayChart({
             </title>
           </path>
         ))}
+        {selected && (
+          <g className="episode-start" aria-hidden="true">
+            <circle cx={x(selected.start.at)} cy={yPrice(selected.start.price)} r="4" />
+            <circle
+              cx={x(selected.start.at)}
+              cy={yScore(readings[selected.index].score!)}
+              r="6.5"
+            />
+          </g>
+        )}
         {closePrice !== undefined && (
           <rect
             x={right - 3}
@@ -214,52 +240,18 @@ export default function IntradayChart({
         )}
       </svg>
       <div className="history-events">
-        {first && (
+        {action === null && (
           <div>
-            <b className="history-down">▼</b>
-            <span>{t('First below 50%', '首次低于 50%')}</span>
-            <time>{clock(first.point.at)} ET</time>
+            <span>{t('Session close', '当日收盘')}</span>
+            <b>{t('Awaiting receipt', '等待回执')}</b>
           </div>
-        )}
-        {back && (
-          <div>
-            <b className="history-up">▲</b>
-            <span>{t('First recovery to 50%', '首次回到 50% 或以上')}</span>
-            <time>{clock(back.point.at)} ET</time>
-          </div>
-        )}
-        {recoveredAtClose && (
-          <div>
-            <b className="history-up">▲</b>
-            <span>{t('First recovery seen at the close', '首次在正式收盘时观察到回升')}</span>
-            <time>{clock(end)} ET</time>
-          </div>
-        )}
-        {first && ending && (
-          <small>
-            {gap
-              ? t('Duration unknown across a sampling gap.', '中间有采样空档，持续时长未知。')
-              : !back && !recoveredAtClose && duration === 0
-                ? t(
-                    'One below-threshold sample. Duration pending.',
-                    '只采到一个低分点，尚无法计算时长。',
-                  )
-                : back || recoveredAtClose
-                  ? t(
-                      'Time between observed breach and recovery',
-                      '从首次跌破到首次回升的采样间隔',
-                    ) +
-                    ' · ' +
-                    durationText
-                  : t('First breach to last below-threshold reading', '首次跌破至末次低分采样') +
-                    ' · ' +
-                    durationText}
-          </small>
         )}
         {close && (
           <div>
             <b>■</b>
-            <span>{action}</span>
+            <span>
+              {t('Session close', '当日收盘')} · {action}
+            </span>
             <time>{clock(end)} ET</time>
           </div>
         )}
@@ -269,6 +261,14 @@ export default function IntradayChart({
           </small>
         )}
       </div>
+      <WarningEpisodeReview
+        episodes={episodes}
+        selected={selected}
+        choose={choose}
+        hasScores={readings.some((p) => p.score !== null)}
+        closeKnown={Boolean(close)}
+        t={t}
+      />
       <details>
         <summary>
           {t('Sampling record', '采样记录')} · {batches?.length ?? 0}

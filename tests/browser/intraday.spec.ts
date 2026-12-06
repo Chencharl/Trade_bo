@@ -120,9 +120,9 @@ test('one ETF can recover from its first warning while the other still awaits it
   vti.revision++
   await page.clock.setFixedTime(new Date(stamp('21:30')))
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-  await expect(s).toContainText('Confirmed at the close')
+  await expect(s).toContainText('The closing signal scheduled a paper sale')
   await expect(s).toContainText('48.00%')
-  await expect(v).toContainText('warning did not become a sale')
+  await expect(v).toContainText('No sale was scheduled')
   await page.getByRole('button', { name: '中文' }).click()
   await page.setViewportSize({ width: 320, height: 820 })
   await expect(page.getByRole('region', { name: 'SPY 盘中读数' })).toContainText('收盘正式减仓')
@@ -136,6 +136,7 @@ test('saved session paths keep price-only minutes and gaps, and distinguish a co
     start = Date.parse(day + 'T14:30:00Z'),
     stamp = (m: number) => new Date(start + m * 60000).toISOString()
   const hash = '782089554c0bc852fe2727b6e3ca17b006684456633df2f772cac27ce5f0d2ca'
+  let publishClose = false
   for (const symbol of ['SPY', 'VTI'] as const) {
     const spy = symbol === 'SPY',
       openAt = stamp(0),
@@ -147,8 +148,8 @@ test('saved session paths keep price-only minutes and gaps, and distinguish a co
       score,
       'minute',
     ]
-    const last = spy ? 8 : 20,
-      score = spy ? 0.51 : 0.52
+    const last = spy ? 11 : 20,
+      score = spy ? 0.5 : 0.52
     const batches = [
       {
         at: stamp(2),
@@ -175,7 +176,9 @@ test('saved session paths keep price-only minutes and gaps, and distinguish a co
         digest: 'c'.repeat(64),
         joined: spy,
         openingAt: stamp(3),
-        points: spy ? [points(7, 0.47), points(8, 0.51)] : [points(20, 0.52)],
+        points: spy
+          ? [points(7, 0.47), points(8, 0.51), points(9, 0.48), points(10, 0.44), points(11, 0.5)]
+          : [points(20, 0.52)],
       },
     ]
     const c = {
@@ -211,6 +214,21 @@ test('saved session paths keep price-only minutes and gaps, and distinguish a co
       closing: c,
       ...(spy ? { batches } : { historyArchived: true }),
     }
+    const updatedRow = {
+      ...row,
+      latest: { ...latest, at: stamp(13), observedAt: stamp(13), price: 113 },
+      scannedThrough: stamp(13),
+      batches: [
+        ...batches,
+        {
+          ...batches[2],
+          at: stamp(13),
+          quoteAt: stamp(13),
+          price: 113,
+          points: [points(12, 0.48), points(13, 0.5)],
+        },
+      ],
+    }
     const monitor = {
       symbol,
       version: 'etf-observed-open-1',
@@ -235,7 +253,15 @@ test('saved session paths keep price-only minutes and gaps, and distinguish a co
       r.fulfill({ json: monitor }),
     )
     await page.route('**/intraday-' + symbol.toLowerCase() + '.json*', (r) =>
-      r.fulfill({ json: { version, symbol, modelHash, revision: 4, days: { [day]: row } } }),
+      r.fulfill({
+        json: {
+          version,
+          symbol,
+          modelHash,
+          revision: publishClose ? 5 : 4,
+          days: { [day]: spy ? (publishClose ? updatedRow : { ...row, closing: null }) : row },
+        },
+      }),
     )
     if (!spy)
       await page.route('**/intraday/vti/' + day + '.json*', (r) =>
@@ -245,11 +271,32 @@ test('saved session paths keep price-only minutes and gaps, and distinguish a co
   await page.goto('/?session=' + day + '#lab-open')
   const s = page.getByRole('group', { name: 'SPY session history' }),
     v = page.getByRole('group', { name: 'VTI session history' })
-  await expect(s).toContainText('Time between observed breach and recovery · 4 min')
+  const rows = s.getByRole('region', { name: 'Warning episodes' }).getByRole('button')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0).locator('[data-column=duration] .episode-value')).toHaveText('4 min')
+  await expect(rows.nth(1).locator('[data-column=duration] .episode-value')).toHaveText('2 min')
+  await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(v.locator('.episode-highlight')).toHaveAttribute('data-start', stamp(4))
+  await rows.nth(0).click()
+  await expect(s.locator('.episode-highlight')).toHaveAttribute('data-start', stamp(4))
+  await expect(rows.nth(0)).toHaveAttribute('aria-pressed', 'true')
+  await rows.nth(1).focus()
+  await page.keyboard.press('Space')
+  await expect(s.locator('.episode-highlight')).toHaveAttribute('data-start', stamp(9))
+  await expect(v.locator('.episode-highlight')).toHaveAttribute('data-start', stamp(4))
+  await expect(v.locator('.episode-highlight > g')).toHaveCount(2)
+  await expect(v.locator('[data-column=duration] .episode-value')).toBeEmpty()
+
+  await expect(s).toContainText('Awaiting receipt')
+  publishClose = true
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(s).toContainText('Sale scheduled')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(2).locator('[data-column=duration] .episode-value')).toHaveText('1 min')
+  await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true')
   await expect(s).toContainText('09:34:00 ET')
   await expect(s).toContainText('16:25:00 ET')
-  await expect(v).toContainText('Duration unknown across a sampling gap.')
+  await expect(v).toContainText('Sampling gap. Recovery duration is unknown.')
   await expect(v).toContainText('Continue holding')
   expect((await v.locator('.score-path').getAttribute('d'))?.match(/M/g)?.length).toBe(2)
   expect(await s.locator('.score-dot').count()).toBe((await s.locator('.price-dot').count()) - 1)
@@ -259,6 +306,6 @@ test('saved session paths keep price-only minutes and gaps, and distinguish a co
   await expect(s.getByRole('table')).toContainText('—')
   await page.getByRole('button', { name: '中文' }).click()
   await page.setViewportSize({ width: 320, height: 800 })
-  await expect(page.getByRole('group', { name: 'VTI 盘中历史' })).toContainText('持续时长未知')
+  await expect(page.getByRole('group', { name: 'VTI 盘中历史' })).toContainText('回升用时留空')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

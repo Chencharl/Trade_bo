@@ -12,7 +12,7 @@ export type Batch = {
   points: QuotePoint[]
 }
 export type Reading = { at: number; price: number; score: number | null; split: boolean }
-export type Crossing = { point: Reading; below: boolean; uncertain: boolean }
+export type Crossing = { index: number; point: Reading; below: boolean; uncertain: boolean }
 export function validBatches(batches: Batch[], openAt: string, closeAt: string) {
   const start = Date.parse(openAt),
     end = Date.parse(closeAt)
@@ -76,14 +76,14 @@ export function sessionPath(batches: Batch[]) {
       if (split || score === null) broken = true
       if (score !== null && score < 0.5 !== below) {
         below = score < 0.5
-        crossings.push({ point, below, uncertain: broken })
+        crossings.push({ index: readings.length - 1, point, below, uncertain: broken })
         broken = false
       }
       previous = point
       newSegment = false
     }
   }
-  return { readings, crossings, broken }
+  return { readings, crossings, broken: broken || newSegment, trailingBreak: newSegment }
 }
 
 type Archive = {
