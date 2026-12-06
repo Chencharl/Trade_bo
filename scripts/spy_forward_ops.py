@@ -68,25 +68,30 @@ def incidents(report, now, failed=False):
     return result
 
 
-def bot_issue_titles():
+def bot_issues(*, details=False):
     # The REST creator filter can omit App-authored issues. The issue connection
     # enumerates both open and closed issues directly, without the search index.
     query = """query($endCursor:String) {
       repository(owner:"Chencharl",name:"Trade_bo"){
         issues(first:100,after:$endCursor,orderBy:{field:CREATED_AT,direction:DESC}){
-          nodes{title author{login __typename}} pageInfo{hasNextPage endCursor}
+          nodes{title DETAILS author{login __typename}} pageInfo{hasNextPage endCursor}
         }
       }
     }"""
+    query = query.replace("DETAILS", "number body" if details else "")
     pages = json.loads(
         gh("api", "graphql", "--paginate", "--slurp", "-f", "query=" + query)
     )
-    return {
-        issue["title"]
+    return [
+        issue
         for page in pages
         for issue in page["data"]["repository"]["issues"]["nodes"]
         if issue["author"] == {"login": "github-actions", "__typename": "Bot"}
-    }
+    ]
+
+
+def bot_issue_titles():
+    return {issue["title"] for issue in bot_issues()}
 
 
 def notify(report, now, failed=False, symbol="SPY"):

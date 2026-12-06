@@ -1,0 +1,54 @@
+name: ETF intraday monitor
+
+on:
+  schedule:
+    - cron: '32,37,42,47,52,57 9 * * 1-5'
+      timezone: America/New_York
+    - cron: '2-57/5 10-15 * * 1-5'
+      timezone: America/New_York
+  workflow_run:
+    workflows: ['ETF forward ledgers']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etf-intraday-monitor
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        symbol: [SPY, VTI]
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: forward-data
+          path: .forward-data
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/requirements-forward.txt
+      - run: python -m pip install -r scripts/requirements-forward.txt
+      - name: Record quotes, deliver the first warning and reconcile the close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYMBOL: ${{ matrix.symbol }}
+        run: python scripts/etf_intraday.py .forward-data --symbol "$SYMBOL"

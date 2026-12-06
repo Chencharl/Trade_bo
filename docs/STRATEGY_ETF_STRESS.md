@@ -58,3 +58,19 @@ The updater preserves the opening calculation and preparation time as later rece
 A model sale belongs to the signal day and also appears on the following opening day. The matched account sells its actual paper shares at the observed opening price less 2 bp and pays 1 bp commission on fill value. The position result sums daily marked net gains and losses from entry through the signal close, then adds the final overnight move and ex-date entitlement less the sale costs. It includes entry costs and any interim reinvestment. The receipt also gives the result since the signal close and since the preceding close. A receipt delayed for one fund leaves the other fund available.
 
 ![December 4 closing-score reconciliation from each ETF’s actual opening print.](etf-observed-open.png)
+
+## Intraday warnings
+
+From December 7, 2026, open the [session monitor](https://chencharl.github.io/Trade_bo/#lab-open) to compare the latest regular-session SPY and VTI prices. The quote time tells you when the price was observed in the market. The collection time tells you when TradeBo retrieved it. Both use New York time. The browser checks for a new published sample every minute.
+
+The collector is scheduled for 09:32 ET and every five minutes thereafter through 15:57 ET on regular trading days. XNYS supplies the actual opening and closing bells, including holidays and half days. GitHub Actions or the feed can run late. A quote over ten minutes old is flagged on screen. Only a batch with a latest price no more than twenty minutes old can create a new warning. Before the verified opening receipt arrives, a price can appear with the score pending.
+
+The calculation version is `etf-intraday-1`. Each fund uses its own verified opening, ex-date distribution, prior daily history and frozen weights. Substitute the sampled price for today's close and evaluate the same eight features. Starting at that price, test each lower whole cent through a 20% decline and report the first score strictly below 0.5. Exactly 0.5 stays invested. If the current score qualifies, the additional drop is zero. If the scan finds no qualifying price, show its lower bound. The price threshold is conditional on that session’s opening and history.
+
+Each collection checks the verified opening price, completed one-minute closes from Yahoo Finance’s regular-session chart, and the most recent timestamped trade. An unfinished bar cannot supply a minute close. Detection can follow the crossing, including when the verified opening arrives later in the morning. A move between sampled prices or during an outage can be missed. Each fund’s public archive keeps the latest reading and the first observed breach for each day, with its source digest, sample time, detection time and the score at detection. Raw minute histories stay out of the repository. [SPY receipts](https://raw.githubusercontent.com/Chencharl/Trade_bo/forward-data/intraday-spy.json) · [VTI receipts](https://raw.githubusercontent.com/Chencharl/Trade_bo/forward-data/intraday-vti.json)
+
+A first breach opens one owner-assigned GitHub issue per fund and session. Later crossings leave that issue in place. Once the official close is recorded, the session card and the original issue show whether the model scheduled a paper sale, recovered, or was already in cash. A missed official receipt leaves the outcome unknown. Only the existing official close and next-open collectors can change the paper account.
+
+In a retrospective check using the December 4 regular-session final prices, the provisional calculation and official ledger both gave 68.10% for SPY and 67.89% for VTI at display precision. This check predates forward intraday collection. Generated tests cover a brief breach and recovery, delayed data, duplicate delivery attempts, and a holiday and early close.
+
+![December 7 before the opening bell. Each fund waits for its own regular-session price and opening receipt.](etf-intraday.png)

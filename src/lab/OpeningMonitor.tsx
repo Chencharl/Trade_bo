@@ -3,6 +3,8 @@ import { ledger, time, vtiLedger, type SymbolName } from './forwardLedger'
 import { loadMonitor, rankMonitor, type Monitor, type Sale } from './openingMonitorData'
 import { pct, type Text } from './spyDaily'
 import { usePublicSnapshot } from './useForwardLedger'
+import IntradayPanel from './IntradayPanel'
+import { intradayStart } from './intradayData'
 import './stress.css'
 import './opening-monitor.css'
 
@@ -84,6 +86,7 @@ function Card({
         <h3>{symbol}</h3>
         <span>{day || '—'} ET</span>
       </header>
+      {day >= intradayStart && <IntradayPanel symbol={symbol} day={day} receipt={item} t={t} />}
       {!item ? (
         <p>{t('Awaiting a matching session receipt.', '等待本交易日的回执。')}</p>
       ) : (
@@ -246,11 +249,11 @@ export default function OpeningMonitor({ t }: { t: Text }) {
     >
       <div className="stress-heading">
         <div>
-          <h2>{t('From the opening print to the sale', '从实际开盘到模拟卖出')}</h2>
+          <h2>{t('SPY and VTI session monitor', 'SPY 与 VTI 交易日跟踪')}</h2>
           <p>
             {t(
-              'Each ETF uses its own recorded opening gap. The closing receipt determines the next simulated order.',
-              '自动填入两只 ETF 各自的真实跳空。开盘后看条件价，收盘核对正式分数，下一交易日开盘查看模拟成交。',
+              'Follow each fund’s price and provisional score. The official close determines the next paper order.',
+              '盘中看价格和模型分数，收盘核对是否正式减仓，下一交易日查看模拟成交。',
             )}
           </p>
         </div>
@@ -270,8 +273,8 @@ export default function OpeningMonitor({ t }: { t: Text }) {
       </div>
       <p className="observed-note">
         {t(
-          'Receipts are collected at least 20 minutes after each exchange open or close.',
-          '开盘、收盘回执均在交易所对应时点至少 20 分钟后采集。',
+          'Intraday collection is scheduled every 5 minutes. Official open and close receipts follow a 20-minute data delay.',
+          '盘中计划每 5 分钟采集。正式开盘与收盘回执至少延迟 20 分钟。',
         )}{' '}
         {lastWithOpen && !spy.data?.days[day]?.opening && !vti.data?.days[day]?.opening && (
           <button onClick={() => choose(lastWithOpen)}>
@@ -303,6 +306,12 @@ export default function OpeningMonitor({ t }: { t: Text }) {
       </div>
       <details className="stress-method">
         <summary>{t('How the price is checked', '条件价与盈亏口径')}</summary>
+        <p>
+          {t(
+            'Each check reviews completed minute closes and the latest regular-session trade. A brief move between samples can go unseen. The first sampled score below 50% opens one GitHub issue per fund and session. The official closing receipt updates that issue.',
+            '每次采集检查已结束的分钟线收盘价和最新常规时段成交价，采样之间的短暂波动可能漏过。每只 ETF 每天首次采到低于 50% 的分数时发送一次 GitHub 提醒，收盘后在同一条记录核对。',
+          )}
+        </p>
         <p>
           {t(
             'Starting at the exact open, test lower closing prices one cent at a time through a 20% decline. The first score strictly below 50% is shown. A larger decline can produce a different decision. Ex-date distributions enter the frozen model. A sale uses the matched paper account, with 1 bp commission and 2 bp slippage. Position P&L includes entry costs and earned distributions.',

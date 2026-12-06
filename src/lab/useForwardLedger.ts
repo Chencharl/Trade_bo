@@ -5,6 +5,7 @@ export function usePublicSnapshot<T>(
   read: (signal: AbortSignal) => Promise<T>,
   rank: (data: T) => number,
   isFinal?: (data: T) => boolean,
+  intervalMs = 300000,
 ) {
   const [data, setData] = useState<T | null>(null),
     [error, setError] = useState(false),
@@ -34,13 +35,13 @@ export function usePublicSnapshot<T>(
       if (document.visibilityState === 'visible') void load()
     }
     document.addEventListener('visibilitychange', onVisible)
-    const timer = window.setInterval(load, 300000)
+    const timer = window.setInterval(load, intervalMs)
     return () => {
       c.abort()
       document.removeEventListener('visibilitychange', onVisible)
       window.clearInterval(timer)
     }
-  }, [attempt, read, rank, isFinal])
+  }, [attempt, read, rank, isFinal, intervalMs])
   return { data, error, retry: () => retry((n) => n + 1) }
 }
 
