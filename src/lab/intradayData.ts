@@ -1,4 +1,5 @@
 import { loadFundSnapshot, type SymbolName } from './forwardLedger'
+import { validBatches, type Batch } from './intradayHistory'
 import type { OpenDay } from './openingMonitorData'
 
 export const intradayStart = '2026-12-07'
@@ -17,6 +18,8 @@ export type IntradayClose = Pick<
   'actual' | 'action' | 'agrees' | 'recordedAt'
 >
 export type IntradayDay = {
+  batches?: Batch[]
+  historyArchived?: true
   openAt: string
   closeAt: string
   latest: Sample
@@ -51,6 +54,9 @@ function validDay(day: string, r: IntradayDay) {
     !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
     day !== r.openAt.slice(0, 10) ||
     day !== r.closeAt.slice(0, 10) ||
+    (r.batches !== undefined &&
+      (!validBatches(r.batches, r.openAt, r.closeAt) || r.historyArchived)) ||
+    (r.historyArchived !== undefined && r.historyArchived !== true) ||
     !validSample(r.latest)
   )
     return false
@@ -119,7 +125,7 @@ export function readIntraday(symbol: SymbolName, signal: AbortSignal) {
     (r) => {
       try {
         return (
-          r.version === 'etf-intraday-1' &&
+          ['etf-intraday-1', 'etf-intraday-2'].includes(r.version) &&
           r.symbol === symbol &&
           r.modelHash === '782089554c0bc852fe2727b6e3ca17b006684456633df2f772cac27ce5f0d2ca' &&
           Number.isInteger(r.revision) &&

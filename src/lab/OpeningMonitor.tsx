@@ -308,8 +308,8 @@ export default function OpeningMonitor({ t }: { t: Text }) {
         <summary>{t('How the price is checked', '条件价与盈亏口径')}</summary>
         <p>
           {t(
-            'Each check reviews completed minute closes and the latest regular-session trade. A brief move between samples can go unseen. The first sampled score below 50% opens one GitHub issue per fund and session. The official closing receipt updates that issue.',
-            '每次采集检查已结束的分钟线收盘价和最新常规时段成交价，采样之间的短暂波动可能漏过。每只 ETF 每天首次采到低于 50% 的分数时发送一次 GitHub 提醒，收盘后在同一条记录核对。',
+            'Each check saves new minute closes and the latest regular-session trade. Missing polls leave gaps. A brief move between samples can go unseen. The first sampled score below 50% opens one GitHub issue per fund and session. The official closing receipt updates that issue.',
+            '每次保留新取得的分钟收盘价和最新常规时段成交价。开盘回执前分数留空，漏采时曲线断开。每只 ETF 每天首次采到低于 50% 的分数时发送一次 GitHub 提醒，收盘后在同一条记录核对。',
           )}
         </p>
         <p>

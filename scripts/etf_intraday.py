@@ -20,7 +20,7 @@ from spy_forward_ops import LEDGERS, NY, REPO, bot_issues, gh
 from spy_forward_publish import publish_snapshot
 from spy_source import get
 
-VERSION = "etf-intraday-1"
+VERSION = "etf-intraday-2"
 MAX_DELAY = timedelta(minutes=20)
 START = "2026-12-07"
 UTC = timezone.utc
@@ -127,7 +127,7 @@ def model_at_open(report, symbol, day):
             rows, model, np.full_like(levels, gap), levels / op - 1, div
         )
 
-    return op, scores
+    return op, scores, datetime.fromisoformat(opening["recordedAt"])
 
 
 def observe(previous, samples, session, now, basis, digest):
@@ -145,49 +145,128 @@ def observe(previous, samples, session, now, basis, digest):
             closing=None,
         )
     )
-    if row["closing"] is not None:
+    if row["closing"] or row.get("historyArchived"):
+        return row
+    batches = row.setdefault("batches", [])
+    last = batches[-1] if batches else None
+    if last and iso(now) <= last["at"]:
         return row
     at, price, kind = samples[-1]
-    if previous and iso(at) < previous["latest"]["at"]:
+    prior = row.get("latest")
+    watermark = datetime.fromisoformat(prior["at"]) if prior else start
+    previous_poll = datetime.fromisoformat(last["at"]) if last else start
+
+    def slot(t):
+        return (t - start) // timedelta(minutes=5)
+
+    # A skipped collection bucket or a stalled feed starts a new segment. Never
+    # use the provider's full-day response to reconstruct the missing interval.
+    joined = (
+        slot(now) - slot(previous_poll) <= (1 if last else 0)
+        and now - previous_poll <= timedelta(minutes=7, seconds=30)
+        and at - watermark <= timedelta(minutes=7, seconds=30)
+        and (last is not None or prior is None)
+    )
+    history = samples if joined else [samples[-1]]
+    seen = {
+        (v[0], v[1], v[3])
+        for b in reversed(batches)
+        for v in b["points"]
+        if v[0] == iso(watermark)
+    }
+    points = []
+    for t, p, k in history:
+        key = (iso(t), p, k)
+        if t >= watermark and key not in seen:
+            points.append([key[0], p, None, k])
+            seen.add(key)
+    batch = dict(
+        at=iso(now),
+        quoteAt=iso(at),
+        price=price,
+        digest=digest,
+        joined=joined,
+        openingAt=iso(basis[2]) if basis else None,
+        points=points,
+    )
+    batches.append(batch)
+    if prior and at < watermark:
         return row
-
-    def sample(t, p, k, score):
-        return dict(
-            at=iso(t), price=p, kind=k, score=score, observedAt=iso(now), digest=digest
-        )
-
-    latest = sample(at, price, kind, None)
+    fresh = now - at <= MAX_DELAY
+    latest = dict(
+        at=iso(at),
+        price=price,
+        kind=kind,
+        score=None,
+        observedAt=iso(now),
+        digest=digest,
+    )
     threshold = None
-    if basis:
-        op, scores = basis
-        threshold = scan(price, lambda returns: scores(price * (1 + returns)))
-        latest["score"] = threshold["flatScore"]
-        if now - at <= MAX_DELAY:
-            candidates = [(start, op, "open"), *samples]
-            new = [
-                v
-                for v in candidates
-                if not row["scannedThrough"] or iso(v[0]) >= row["scannedThrough"]
-            ]
-            if new and not row["first"]:
-                values = scores(np.asarray([v[1] for v in new], dtype=float))
-                hit = next((i for i, v in enumerate(values) if v < 0.5), None)
-                if hit is not None:
+    if basis and fresh:
+        _, scores, receipt_at = basis
+        # A receipt discovered after an earlier poll cannot confer a score on
+        # quotes that were already seen. Nor can a later bar repair an outage.
+        available = receipt_at
+        if last and last["openingAt"] is None:
+            available = max(available, previous_poll)
+        eligible = [p for p in points if datetime.fromisoformat(p[0]) >= available]
+        if eligible:
+            values = scores(np.array([p[1] for p in eligible], dtype=float))
+            for point, val in zip(eligible, values, strict=True):
+                point[2] = float(val)
+        repeated_unscored = (
+            prior and prior["at"] == iso(at) and prior["score"] is None and not eligible
+        )
+        if at >= available and not repeated_unscored:
+            threshold = scan(price, lambda returns: scores(price * (1 + returns)))
+            latest["score"] = threshold["flatScore"]
+            row["scannedThrough"] = iso(at)
+            if not row["first"]:
+                first = next((p for p in eligible if p[2] < 0.5), None)
+                if first:
                     row["first"] = dict(
-                        sample(*new[hit], float(values[hit])),
+                        at=first[0],
+                        price=first[1],
+                        score=first[2],
+                        kind=first[3],
+                        observedAt=iso(now),
+                        digest=digest,
                         latestScore=latest["score"],
                         latestPrice=price,
                         latestAt=iso(at),
                     )
-            row["scannedThrough"] = iso(at)
-    if previous and (
-        previous["latest"]["at"],
-        previous["latest"]["price"],
-        previous["latest"]["score"],
-    ) == (latest["at"], price, latest["score"]):
-        latest = previous["latest"]
     row.update(latest=latest, threshold=threshold)
     return row
+
+
+def store_past_sessions(directory, book, today):
+    # Publish immutable dated history before replacing it with a reference.
+    # On retry the same bytes are accepted, including after an interrupted write.
+    for day, row in book["days"].items():
+        if day >= today or "batches" not in row:
+            continue
+        name = f"intraday/{book['symbol'].lower()}/{day}.json"
+        data = encoded(
+            dict(
+                version=VERSION,
+                symbol=book["symbol"],
+                day=day,
+                modelHash=book["modelHash"],
+                openAt=row["openAt"],
+                closeAt=row["closeAt"],
+                batches=row["batches"],
+            )
+        )
+        path = directory / name
+        if path.exists():
+            if path.read_bytes() != data:
+                raise ValueError("Archived intraday history differs")
+        else:
+            publish_snapshot(
+                name, data, None, f"Archive {book['symbol']} session {day}"
+            )
+        row["historyArchived"] = True
+        del row["batches"]
 
 
 def reconcile(book, monitor):
@@ -294,19 +373,22 @@ def run(directory, symbol):
             days={},
         )
     )
+    before = encoded(book)
+    if book["version"] == "etf-intraday-1":
+        book["version"] = VERSION
     if (book["version"], book["symbol"], book["modelHash"]) != (
         VERSION,
         symbol,
         PROTOCOLS[symbol]["modelHash"],
     ):
         raise ValueError("Wrong intraday archive")
-    before = encoded(book)
     monitor = json.loads(
         (directory / ("open-" + symbol.lower() + ".json")).read_bytes()
     )
     reconcile(book, monitor)
     now = datetime.now(UTC)
     day = now.astimezone(NY).date().isoformat()
+    store_past_sessions(directory, book, day)
     cal = get_calendar(
         "XNYS",
         start=(now - timedelta(days=8)).date().isoformat(),

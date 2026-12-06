@@ -1,3 +1,4 @@
+import IntradayChart, { ArchivedIntradayChart } from './IntradayChart'
 import { useCallback } from 'react'
 import { time, type SymbolName } from './forwardLedger'
 import { readIntraday, rankIntraday, type IntradayClose, type IntradayDay } from './intradayData'
@@ -62,14 +63,36 @@ export default function IntradayPanel({
     bell = Date.parse(receipt?.closeAt ?? row?.closeAt ?? ''),
     closed = now >= bell
   const stale = q && !closed && now - Date.parse(q.at) > 10 * 60000
+  const session = receipt ?? row
+  const chart = session && {
+    symbol,
+    openAt: session.openAt,
+    closeAt: session.closeAt,
+    close: c,
+    closePrice: receipt?.closing?.price,
+    t,
+  }
   return (
     <section
       className="observed-intraday"
       aria-label={symbol + t(' intraday readings', ' 盘中读数')}
     >
-      <h4>
-        {closed ? t('Last intraday reading', '末次盘中读数') : t('Intraday reading', '盘中读数')}
-      </h4>
+      <h4>{t('Session history', '交易日走势')}</h4>
+      {chart &&
+        (row?.historyArchived && data ? (
+          <ArchivedIntradayChart
+            key={symbol + day}
+            {...chart}
+            row={row}
+            day={day}
+            hash={data.modelHash}
+          />
+        ) : (
+          <IntradayChart key={symbol + day} {...chart} batches={row?.batches} />
+        ))}
+      {row && !row.historyArchived && !row.batches && (
+        <small>{t('Only a summary was saved for this session.', '该交易日只留存了摘要。')}</small>
+      )}
       {error && (
         <small>
           {t('Quote refresh failed.', '行情更新失败。')}{' '}
@@ -100,8 +123,8 @@ export default function IntradayPanel({
           <p>
             {!range ? (
               t(
-                'Waiting for the verified opening receipt to calculate the score and distance.',
-                '等待正式开盘回执，随后计算分数与距离。',
+                'Score unavailable for this quote. Waiting for the verified opening receipt or a fresh price.',
+                '该报价暂无分数，等待已核验的开盘回执和有效新行情。',
               )
             ) : hit ? (
               hit.move === 0 ? (

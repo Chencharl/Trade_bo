@@ -128,3 +128,137 @@ test('one ETF can recover from its first warning while the other still awaits it
   await expect(page.getByRole('region', { name: 'SPY 盘中读数' })).toContainText('收盘正式减仓')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('saved session paths keep price-only minutes and gaps, and distinguish a confirmed sale from a recovery', async ({
+  page,
+}) => {
+  const day = '2026-12-07',
+    start = Date.parse(day + 'T14:30:00Z'),
+    stamp = (m: number) => new Date(start + m * 60000).toISOString()
+  const hash = '782089554c0bc852fe2727b6e3ca17b006684456633df2f772cac27ce5f0d2ca'
+  for (const symbol of ['SPY', 'VTI'] as const) {
+    const spy = symbol === 'SPY',
+      openAt = stamp(0),
+      closeAt = stamp(390)
+    const { version, modelHash } = { version: 'etf-intraday-2', modelHash: hash }
+    const points = (m: number, score: number | null): [string, number, number | null, 'minute'] => [
+      stamp(m),
+      100 + m,
+      score,
+      'minute',
+    ]
+    const last = spy ? 8 : 20,
+      score = spy ? 0.51 : 0.52
+    const batches = [
+      {
+        at: stamp(2),
+        quoteAt: stamp(2),
+        price: 102,
+        digest: 'a'.repeat(64),
+        joined: true,
+        openingAt: null,
+        points: [points(2, null)],
+      },
+      {
+        at: stamp(6),
+        quoteAt: stamp(6),
+        price: 106,
+        digest: 'b'.repeat(64),
+        joined: true,
+        openingAt: stamp(3),
+        points: [points(3, 0.55), points(4, 0.49), points(5, 0.48), points(6, 0.47)],
+      },
+      {
+        at: stamp(last),
+        quoteAt: stamp(last),
+        price: 100 + last,
+        digest: 'c'.repeat(64),
+        joined: spy,
+        openingAt: stamp(3),
+        points: spy ? [points(7, 0.47), points(8, 0.51)] : [points(20, 0.52)],
+      },
+    ]
+    const c = {
+      actual: spy ? 0.48 : 0.52,
+      action: spy ? 'sell' : 'hold',
+      agrees: true,
+      recordedAt: stamp(415),
+    }
+    const latest = {
+      at: stamp(last),
+      price: 100 + last,
+      score,
+      kind: 'minute',
+      observedAt: stamp(last),
+      digest: 'c'.repeat(64),
+    }
+    const row = {
+      openAt,
+      closeAt,
+      latest,
+      threshold: { flatScore: score, lowestPrice: 99, firstBelow: null },
+      first: {
+        ...latest,
+        at: stamp(4),
+        price: 104,
+        score: 0.49,
+        observedAt: stamp(6),
+        latestAt: stamp(6),
+        latestPrice: 106,
+        latestScore: 0.47,
+      },
+      scannedThrough: stamp(last),
+      closing: c,
+      ...(spy ? { batches } : { historyArchived: true }),
+    }
+    const monitor = {
+      symbol,
+      version: 'etf-observed-open-1',
+      modelHash: hash,
+      observations: 10,
+      source: 'a'.repeat(40),
+      nextObservation: stamp(1000),
+      days: {
+        [day]: {
+          priorDay: '2026-12-04',
+          priorPrice: 100,
+          openAt,
+          closeAt,
+          nextOpenAt: '2026-12-08T14:30:00Z',
+          opening: null,
+          closing: null,
+          sale: null,
+        },
+      },
+    }
+    await page.route('**/open-' + symbol.toLowerCase() + '.json*', (r) =>
+      r.fulfill({ json: monitor }),
+    )
+    await page.route('**/intraday-' + symbol.toLowerCase() + '.json*', (r) =>
+      r.fulfill({ json: { version, symbol, modelHash, revision: 4, days: { [day]: row } } }),
+    )
+    if (!spy)
+      await page.route('**/intraday/vti/' + day + '.json*', (r) =>
+        r.fulfill({ json: { version, symbol, modelHash, day, openAt, closeAt, batches } }),
+      )
+  }
+  await page.goto('/?session=' + day + '#lab-open')
+  const s = page.getByRole('group', { name: 'SPY session history' }),
+    v = page.getByRole('group', { name: 'VTI session history' })
+  await expect(s).toContainText('Time between observed breach and recovery · 4 min')
+  await expect(s).toContainText('Sale scheduled')
+  await expect(s).toContainText('09:34:00 ET')
+  await expect(s).toContainText('16:25:00 ET')
+  await expect(v).toContainText('Duration unknown across a sampling gap.')
+  await expect(v).toContainText('Continue holding')
+  expect((await v.locator('.score-path').getAttribute('d'))?.match(/M/g)?.length).toBe(2)
+  expect(await s.locator('.score-dot').count()).toBe((await s.locator('.price-dot').count()) - 1)
+  await s.locator('summary').focus()
+  await page.keyboard.press('Enter')
+  await s.getByLabel('Collection').selectOption(stamp(2))
+  await expect(s.getByRole('table')).toContainText('—')
+  await page.getByRole('button', { name: '中文' }).click()
+  await page.setViewportSize({ width: 320, height: 800 })
+  await expect(page.getByRole('group', { name: 'VTI 盘中历史' })).toContainText('持续时长未知')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})

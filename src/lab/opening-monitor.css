@@ -72,3 +72,104 @@
   border-top: 1px solid #c4d3df;
   padding-top: 5px;
 }
+.session-history {
+  margin: 8px 0 12px;
+  padding: 8px 8px 6px;
+  background: #fff;
+  border: 1px solid #d5e0e9;
+  color: #29475f;
+  font-variant-numeric: tabular-nums;
+}
+.session-history svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.session-history svg text {
+  font:
+    12px system-ui,
+    sans-serif;
+  fill: #466079;
+}
+.session-history svg .lane-label {
+  font-weight: 650;
+  fill: #2d465e;
+}
+.session-history .time-grid {
+  stroke: #e0e7ee;
+  stroke-width: 1;
+}
+.session-history .cutoff {
+  stroke: #92734f;
+  stroke-dasharray: 4 3;
+}
+.session-history .price-path,
+.session-history .score-path {
+  fill: none;
+  stroke-width: 1.8;
+}
+.session-history .price-path {
+  stroke: #294b6d;
+}
+.session-history .score-path {
+  stroke: #22766f;
+}
+.session-history .price-dot,
+.session-history .close-mark {
+  fill: #294b6d;
+}
+.session-history .score-dot,
+.session-history .recovery-mark {
+  fill: #22766f;
+}
+.session-history .breach-mark {
+  fill: #aa5123;
+}
+.history-events > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.history-events time {
+  margin-left: auto;
+}
+.history-events small {
+  margin: 3px 0;
+}
+.history-down {
+  color: #aa5123;
+}
+.history-up {
+  color: #22766f;
+}
+.session-history details {
+  border-top: 1px solid #dbe3eb;
+  margin-top: 6px;
+  padding-top: 5px;
+  font-size: 13px;
+}
+.session-history summary {
+  cursor: pointer;
+}
+.session-history label {
+  display: block;
+  margin: 7px 0;
+}
+.session-history table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+}
+.session-history th:first-child,
+.session-history td:first-child {
+  text-align: left;
+}
+
+.session-history .breach-mark,
+.session-history .recovery-mark {
+  stroke: white;
+  stroke-width: 0.8;
+}

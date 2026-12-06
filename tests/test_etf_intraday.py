@@ -26,13 +26,15 @@ def minute(n):
     return START + timedelta(minutes=n)
 
 
-def observations(prices, when, previous=None, basis=True):
+def observations(prices, when, previous=None, basis=True, verified=0):
     return intraday.observe(
         previous,
         [(minute(i), p, "trade") for i, p in prices],
         SESSION,
         minute(when),
-        (100, lambda p: np.clip(0.5 + (p - 95) / 100, 0, 1)) if basis else None,
+        (100, lambda p: np.clip(0.5 + (p - 95) / 100, 0, 1), minute(verified))
+        if basis
+        else None,
         DIGEST,
     )
 
@@ -96,26 +98,88 @@ class IntradayTest(unittest.TestCase):
         pending = observations(samples, 4, basis=False)
         self.assertIsNone(pending["latest"]["score"])
         self.assertIsNone(pending["scannedThrough"])
-        row = observations(samples, 5, pending)
-        self.assertEqual(row["first"]["at"], intraday.iso(minute(2)))
+        self.assertEqual([p[2] for p in pending["batches"][0]["points"]], [None] * 3)
+        row = observations(
+            samples + [(4, 95), (5, 94), (6, 99)], 6, pending, verified=4
+        )
+        self.assertEqual(row["first"]["at"], intraday.iso(minute(5)))
         self.assertAlmostEqual(row["first"]["score"], 0.49)
         self.assertAlmostEqual(row["first"]["latestScore"], 0.54)
-        self.assertEqual(row["first"]["observedAt"], intraday.iso(minute(5)))
         self.assertEqual(row["threshold"]["firstBelow"]["price"], 94.99)
-        later = observations([(6, 90), (7, 101), (8, 94)], 9, row)
+        self.assertEqual(row["batches"][0], pending["batches"][0])
+        later = observations([(7, 101), (8, 94)], 9, row, verified=4)
         self.assertEqual(row["first"], later["first"])
         self.assertEqual(later["threshold"]["firstBelow"]["move"], 0)
-        self.assertEqual(observations(samples, 10, later), later)
+        replay = observations(samples, 10, later, verified=4)
+        self.assertEqual(replay["latest"], later["latest"])
+        self.assertEqual(replay["batches"][-1]["points"], [])
+        self.assertEqual(observations(samples, 10, replay, verified=4), replay)
         self.assertIsNone(observations([(1, 95)], 1)["first"])
 
-    def test_stale_quotes_mark_price_but_do_not_alert_or_advance(self):
+    def test_missed_poll_and_stale_data_are_never_backfilled(self):
+        initial = observations([(1, 99), (2, 99)], 2)
+        after = observations(
+            [(i, 90 if i == 5 else 101) for i in range(2, 17)], 17, initial
+        )
+        self.assertFalse(after["batches"][-1]["joined"])
+        self.assertEqual(len(after["batches"][-1]["points"]), 1)
+        self.assertIsNone(after["first"])
         stale = observations([(1, 90)], 22)
         self.assertIsNone(stale["first"])
         self.assertIsNone(stale["scannedThrough"])
         fresh = observations([(1, 90), (23, 98)], 24, stale)
-        self.assertEqual(fresh["first"]["at"], intraday.iso(minute(1)))
+        self.assertIsNone(fresh["first"])
+        self.assertIsNone(fresh["batches"][0]["points"][0][2])
         with self.assertRaises(ValueError):
             observations([(389, 91)], 390)
+
+    def test_minute_boundary_can_breach_and_recover_at_the_same_clock_time(self):
+        row = intraday.observe(
+            None,
+            [(minute(2), 94, "minute"), (minute(2), 95, "trade")],
+            SESSION,
+            minute(3),
+            (100, lambda p: 0.5 + (p - 95) / 100, START),
+            DIGEST,
+        )
+        self.assertEqual([p[2] for p in row["batches"][0]["points"]], [0.49, 0.5])
+        self.assertEqual(row["first"]["kind"], "minute")
+        repeat = intraday.observe(
+            row,
+            [(minute(2), 94, "minute"), (minute(2), 95, "trade")],
+            SESSION,
+            minute(4),
+            (100, lambda p: 0.5 + (p - 95) / 100, START),
+            DIGEST,
+        )
+        self.assertEqual(repeat["batches"][1]["points"], [])
+
+    def test_dated_history_is_durable_before_rollover_and_retries_preserve_bytes(self):
+        row = observations([(1, 94)], 2)
+        book = dict(symbol="SPY", modelHash="hash", days={DAY: row})
+        with TemporaryDirectory() as folder:
+            path = Path(folder)
+            with patch.object(
+                intraday, "publish_snapshot", side_effect=RuntimeError("network")
+            ):
+                with self.assertRaises(RuntimeError):
+                    intraday.store_past_sessions(path, book, "2026-12-08")
+            self.assertIn("batches", row)
+            original = copy.deepcopy(book)
+            with patch.object(intraday, "publish_snapshot") as publish:
+                intraday.store_past_sessions(path, book, "2026-12-08")
+                name, data = publish.call_args.args[:2]
+                self.assertEqual(
+                    json.loads(data)["batches"], original["days"][DAY]["batches"]
+                )
+                self.assertTrue(row["historyArchived"])
+                self.assertNotIn("batches", row)
+                archive = path / name
+                archive.parent.mkdir(parents=True)
+                archive.write_bytes(data)
+                intraday.store_past_sessions(path, original, "2026-12-08")
+                self.assertEqual(publish.call_count, 1)
+                self.assertEqual(original, book)
 
     def test_dividends_close_score_and_no_lookahead(self):
         fixture.RecordedOpenTest.setUpClass()
@@ -124,7 +188,7 @@ class IntradayTest(unittest.TestCase):
             close = book["events"][-1]
             self.assertEqual(close["phase"], "close")
             px = close["level"] * book["protocol"]["baseClose"] / 100
-            op, score = intraday.model_at_open(book, s, DAY)
+            op, score, recorded = intraday.model_at_open(book, s, DAY)
             self.assertGreater(op, px)
             self.assertAlmostEqual(
                 float(score(np.array([px]))[0]),
