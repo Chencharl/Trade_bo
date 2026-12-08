@@ -6,6 +6,8 @@ I built TradeBo to study one question: when a strategy sells to avoid a loss, do
 
 Open SPY and VTI side by side to see what each strategy will hold at the next New York open and why. Each card shows the model’s distance from its cutoff, the monthly trend condition, and the last simulated trade. When a position changes, TradeBo sends the owner a GitHub notification and checks the fill after the next exchange opening.
 
+The five-minute collection log shows exactly when each fund was sampled. Recovered historical prices carry their own timestamp. [Collection log and December 7–8 incident](docs/STRATEGY_ETF_STRESS.md#five-minute-collection-record)
+
 Select a dip below 50% to see when the score recovered and how far the price fell. Compare immediate alerts with waits of 5, 10 or 15 minutes. For each fund, the table counts quick recoveries filtered out and closing sales missed, and shows how much the price moved while waiting. [Alert timing and sample coverage](docs/STRATEGY_ETF_STRESS.md#waiting-for-confirmation)
 
 In the stress test, choose a past sell-off or enter your own opening gap and intraday move. The two charts show when each model would sell and what that delay would cost on your position. [December 4 starting positions and results](docs/STRATEGY_ETF_STRESS.md)

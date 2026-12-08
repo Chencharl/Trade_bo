@@ -5,9 +5,11 @@ import copy
 import hashlib
 import json
 import math
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import URLError
+from http.client import HTTPException
 
 import numpy as np
 from exchange_calendars import get_calendar
@@ -21,9 +23,21 @@ from spy_forward_publish import publish_snapshot
 from spy_source import get
 
 VERSION = "etf-intraday-2"
-MAX_DELAY = timedelta(minutes=20)
+SAMPLING_VERSION = "etf-sampling-1"
+STEP = timedelta(minutes=5)
 START = "2026-12-07"
 UTC = timezone.utc
+
+
+def window(start, at):
+    first = start + timedelta(minutes=2)
+    return first + max(0, (at - first) // STEP) * STEP
+
+
+def timely(start, received, quote):
+    return received - quote <= STEP and quote >= window(start, received) - timedelta(
+        minutes=2
+    )
 
 
 def live_session(cal, now):
@@ -42,9 +56,10 @@ def fetch_chart(symbol):
         try:
             url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=1m&includePrePost=false"
             raw = get(None, url)
-            return json.loads(raw)["chart"]["result"][0], hashlib.sha256(
-                raw
-            ).hexdigest()
+            return (
+                json.loads(raw)["chart"]["result"][0],
+                hashlib.sha256(raw).hexdigest(),
+            )
         except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
             if host == "query2":
                 raise
@@ -165,6 +180,11 @@ def observe(previous, samples, session, now, basis, digest):
         slot(now) - slot(previous_poll) <= (1 if last else 0)
         and now - previous_poll <= timedelta(minutes=7, seconds=30)
         and at - watermark <= timedelta(minutes=7, seconds=30)
+        and window(start, now) - window(start, previous_poll) <= STEP
+        and (
+            not last
+            or timely(start, previous_poll, datetime.fromisoformat(last["quoteAt"]))
+        )
         and (last is not None or prior is None)
     )
     history = samples if joined else [samples[-1]]
@@ -186,13 +206,14 @@ def observe(previous, samples, session, now, basis, digest):
         price=price,
         digest=digest,
         joined=joined,
+        eligibilityVersion=SAMPLING_VERSION,
         openingAt=iso(basis[2]) if basis else None,
         points=points,
     )
     batches.append(batch)
     if prior and at < watermark:
         return row
-    fresh = now - at <= MAX_DELAY
+    fresh = timely(start, now, at)
     latest = dict(
         at=iso(at),
         price=price,
@@ -265,6 +286,8 @@ def store_past_sessions(directory, book, today):
             publish_snapshot(
                 name, data, None, f"Archive {book['symbol']} session {day}"
             )
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
         row["historyArchived"] = True
         del row["batches"]
 
@@ -358,7 +381,7 @@ def sync_issues(book):
             )
 
 
-def run(directory, symbol):
+def run(directory, symbol, target=None):
     filename = "intraday-" + symbol.lower() + ".json"
     path = directory / filename
     old = path.read_bytes() if path.exists() else None
@@ -397,27 +420,52 @@ def run(directory, symbol):
     session = live_session(cal, now)
     error = None
     if session:
-        try:
-            chart, digest = fetch_chart(symbol)
-            received = datetime.now(UTC)
-            if received < session[1]:
-                quotes = prices(chart, symbol, session, received)
-                report = json.loads((directory / LEDGERS[symbol]).read_bytes())
-                book["days"][day] = observe(
-                    book["days"].get(day),
-                    quotes,
-                    session,
-                    received,
-                    model_at_open(report, symbol, day),
-                    digest,
-                )
-        except (ValueError, KeyError, TypeError, IndexError, OSError) as exc:
-            error = exc
+        # A targeted retry can only collect a fresh live quote inside its own
+        # window. After expiry the independent audit recovers historical bars.
+        due = target or window(session[0], now)
+        deadline = min(due + STEP, session[1])
+        if (due if target else session[0]) <= now < deadline:
+            for delay in (0, 8, 20):
+                if delay:
+                    if datetime.now(UTC) + timedelta(seconds=delay) >= deadline:
+                        break
+                    time.sleep(delay)
+                if datetime.now(UTC) >= deadline:
+                    break
+                try:
+                    chart, digest = fetch_chart(symbol)
+                    received = datetime.now(UTC)
+                    if received >= deadline:
+                        break
+                    quotes = prices(chart, symbol, session, received)
+                    report = json.loads((directory / LEDGERS[symbol]).read_bytes())
+                    book["days"][day] = observe(
+                        book["days"].get(day),
+                        quotes,
+                        session,
+                        received,
+                        model_at_open(report, symbol, day),
+                        digest,
+                    )
+                    if quotes and not timely(session[0], received, quotes[-1][0]):
+                        raise ValueError("No fresh quote in this window")
+                    error = None
+                    break
+                except (
+                    ValueError,
+                    KeyError,
+                    TypeError,
+                    IndexError,
+                    OSError,
+                    HTTPException,
+                ) as exc:
+                    error = exc
     if old is None or before != encoded(book):
         book["revision"] += 1
         publish_snapshot(
             filename, encoded(book), old, f"Update {symbol} intraday observations"
         )
+        path.write_bytes(encoded(book))
     # Delivery follows durable publication. A retry also checks previously closed issues.
     sync_issues(book)
     if error:
@@ -428,5 +476,14 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
     p.add_argument("--symbol", choices=LEDGERS, required=True)
+    p.add_argument("--slot", help="Retry an exact scheduled UTC window")
     a = p.parse_args()
-    run(a.directory, a.symbol)
+    target = datetime.fromisoformat(a.slot) if a.slot else None
+    if target is not None and (
+        target.tzinfo is None
+        or target.second
+        or target.microsecond
+        or target.minute % 5 != 2
+    ):
+        p.error("Invalid scheduled window")
+    run(a.directory, a.symbol, target)

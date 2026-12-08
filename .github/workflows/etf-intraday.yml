@@ -6,11 +6,18 @@ on:
       timezone: America/New_York
     - cron: '2-57/5 10-15 * * 1-5'
       timezone: America/New_York
+    - cron: '7,22 16 * * 1-5'
+      timezone: America/New_York
   workflow_run:
     workflows: ['ETF forward ledgers']
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      slot:
+        description: Scheduled window to retry (ISO timestamp with offset)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -27,7 +34,7 @@ jobs:
       matrix:
         symbol: [SPY, VTI]
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     permissions:
       contents: write
       issues: write
@@ -51,4 +58,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SYMBOL: ${{ matrix.symbol }}
-        run: python scripts/etf_intraday.py .forward-data --symbol "$SYMBOL"
+          RETRY_SLOT: ${{ inputs.slot }}
+        run: python scripts/etf_intraday.py .forward-data --symbol "$SYMBOL" --slot "$RETRY_SLOT"
+      - name: Audit due windows, recover minute prices and notify the owner
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYMBOL: ${{ matrix.symbol }}
+        run: python scripts/etf_sampling.py .forward-data --symbol "$SYMBOL"

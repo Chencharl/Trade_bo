@@ -5,6 +5,7 @@ import { pct, type Text } from './spyDaily'
 import { usePublicSnapshot } from './useForwardLedger'
 import IntradayPanel from './IntradayPanel'
 import { intradayStart } from './intradayData'
+import SamplingCoverage from './SamplingCoverage'
 import './stress.css'
 import './opening-monitor.css'
 
@@ -243,7 +244,13 @@ function Card({
   )
 }
 
-export default function OpeningMonitor({ t }: { t: Text }) {
+export default function OpeningMonitor({
+  t,
+  showCoverage = true,
+}: {
+  t: Text
+  showCoverage?: boolean
+}) {
   const spy = useMonitor('SPY'),
     vti = useMonitor('VTI')
   const dates = Array.from(
@@ -290,6 +297,9 @@ export default function OpeningMonitor({ t }: { t: Text }) {
           'Intraday collection is scheduled every 5 minutes. Official open and close receipts follow a 20-minute data delay.',
           '盘中计划每 5 分钟采集。正式开盘与收盘回执至少延迟 20 分钟。',
         )}{' '}
+        {!showCoverage && (
+          <a href="#lab-open">{t('Five-minute collection log', '查看五分钟采集对照')} ↗</a>
+        )}{' '}
         {lastWithOpen && !spy.data?.days[day]?.opening && !vti.data?.days[day]?.opening && (
           <button onClick={() => choose(lastWithOpen)}>
             {t('View completed session', '查看上一交易日')} {lastWithOpen}
@@ -313,6 +323,14 @@ export default function OpeningMonitor({ t }: { t: Text }) {
             {time(r.data.nextObservation)}
           </p>
         ) : null,
+      )}
+      {showCoverage && day >= intradayStart && /^\d{4}-\d{2}-\d{2}$/.test(day) && (
+        <SamplingCoverage
+          key={day}
+          day={day}
+          schedule={spy.data?.days[day] ?? vti.data?.days[day]}
+          t={t}
+        />
       )}
       <div className="stress-pair">
         <Card

@@ -483,7 +483,7 @@ export default function SpyDailyPage({
             {zh ? 'English' : '中文'}
           </button>
         </div>
-        {latest && !reviews && <OpeningMonitor t={t} />}
+        {latest && !reviews && <OpeningMonitor t={t} showCoverage={false} />}
         {latest && <LatestPositions t={t} />}
         {observed ? (
           <OpeningMonitor t={t} />

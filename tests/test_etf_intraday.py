@@ -175,8 +175,7 @@ class IntradayTest(unittest.TestCase):
                 self.assertTrue(row["historyArchived"])
                 self.assertNotIn("batches", row)
                 archive = path / name
-                archive.parent.mkdir(parents=True)
-                archive.write_bytes(data)
+                self.assertEqual(archive.read_bytes(), data)
                 intraday.store_past_sessions(path, original, "2026-12-08")
                 self.assertEqual(publish.call_count, 1)
                 self.assertEqual(original, book)

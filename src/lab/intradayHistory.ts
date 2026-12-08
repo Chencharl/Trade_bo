@@ -7,6 +7,7 @@ export type Batch = {
   quoteAt: string
   price: number
   digest: string
+  eligibilityVersion?: 'etf-sampling-1'
   joined: boolean
   openingAt: string | null
   points: QuotePoint[]
@@ -40,6 +41,7 @@ export function validBatches(batches: Batch[], openAt: string, closeAt: string) 
         Number.isFinite(b.price) &&
         b.price > 0 &&
         typeof b.joined === 'boolean' &&
+        (b.eligibilityVersion === undefined || b.eligibilityVersion === 'etf-sampling-1') &&
         /^[a-f0-9]{64}$/.test(b.digest) &&
         (basis === null || (basis >= start && basis <= poll)) &&
         Array.isArray(b.points)
