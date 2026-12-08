@@ -6,7 +6,7 @@ I built TradeBo to study one question: when a strategy sells to avoid a loss, do
 
 Open SPY and VTI side by side to see what each strategy will hold at the next New York open and why. Each card shows the model’s distance from its cutoff, the monthly trend condition, and the last simulated trade. When a position changes, TradeBo sends the owner a GitHub notification and checks the fill after the next exchange opening.
 
-The five-minute collection log shows exactly when each fund was sampled. Recovered historical prices carry their own timestamp. [Collection log and December 7–8 incident](docs/STRATEGY_ETF_STRESS.md#five-minute-collection-record)
+The five-minute log shows which collections succeeded. Compare the scores recorded live with a replay of recovered prices, then check what the model did at the close. [December 7–8 results](docs/STRATEGY_ETF_STRESS.md#replaying-recovered-prices)
 
 Select a dip below 50% to see when the score recovered and how far the price fell. Compare immediate alerts with waits of 5, 10 or 15 minutes. For each fund, the table counts quick recoveries filtered out and closing sales missed, and shows how much the price moved while waiting. [Alert timing and sample coverage](docs/STRATEGY_ETF_STRESS.md#waiting-for-confirmation)
 

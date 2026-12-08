@@ -460,3 +460,82 @@
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
+.replay-funds,
+.replay-plots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.replay-funds article {
+  min-width: 0;
+  border-top: 2px solid #486780;
+  padding: 8px 0;
+}
+.replay-funds article h4 {
+  font-size: 17px;
+  margin: 0 0 8px;
+}
+.replay-series {
+  min-width: 0;
+  background: #f4f7fa;
+  padding: 7px;
+}
+.replay-series h5,
+.replay-series p {
+  margin: 0 0 4px;
+}
+.replay-series h5 {
+  font-size: 13px;
+}
+.replay-series p,
+.replay-series small {
+  font-size: 12px;
+}
+.replay-series svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.replay-series svg text {
+  font: 10px sans-serif;
+  fill: #43586d;
+}
+.replay-series.live ellipse {
+  fill: #315e88;
+}
+.replay-series.replay ellipse {
+  fill: #995923;
+}
+.replay-outcome {
+  line-height: 1.5;
+}
+.recovery-replay details {
+  font-size: 13px;
+  margin: 7px 0;
+}
+.replay-values {
+  overflow: auto;
+  max-height: 250px;
+  margin: 5px 0;
+}
+.recovery-replay .replay-values :is(td, th) {
+  text-align: left;
+  font-size: 12px;
+}
+.replay-values thead {
+  background: #e9eff5;
+}
+@media (max-width: 800px) {
+  .replay-funds {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 400px) {
+  .replay-plots {
+    gap: 4px;
+  }
+  .replay-series {
+    padding: 4px;
+  }
+}

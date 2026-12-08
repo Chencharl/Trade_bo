@@ -5,6 +5,7 @@ import { pct, type Text } from './spyDaily'
 import { usePublicSnapshot } from './useForwardLedger'
 import IntradayPanel from './IntradayPanel'
 import { intradayStart } from './intradayData'
+import RecoveryReplay from './RecoveryReplay'
 import SamplingCoverage from './SamplingCoverage'
 import './stress.css'
 import './opening-monitor.css'
@@ -325,12 +326,15 @@ export default function OpeningMonitor({
         ) : null,
       )}
       {showCoverage && day >= intradayStart && /^\d{4}-\d{2}-\d{2}$/.test(day) && (
-        <SamplingCoverage
-          key={day}
-          day={day}
-          schedule={spy.data?.days[day] ?? vti.data?.days[day]}
-          t={t}
-        />
+        <>
+          <RecoveryReplay key={'replay-' + day} day={day} t={t} />
+          <SamplingCoverage
+            key={day}
+            day={day}
+            schedule={spy.data?.days[day] ?? vti.data?.days[day]}
+            t={t}
+          />
+        </>
       )}
       <div className="stress-pair">
         <Card

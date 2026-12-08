@@ -61,8 +61,15 @@ jobs:
           RETRY_SLOT: ${{ inputs.slot }}
         run: python scripts/etf_intraday.py .forward-data --symbol "$SYMBOL" --slot "$RETRY_SLOT"
       - name: Audit due windows, recover minute prices and notify the owner
+        id: audit
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           SYMBOL: ${{ matrix.symbol }}
         run: python scripts/etf_sampling.py .forward-data --symbol "$SYMBOL"
+      - name: Replay recovered prices separately from live warnings
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYMBOL: ${{ matrix.symbol }}
+        run: python scripts/etf_replay.py .forward-data --symbol "$SYMBOL" --publish

@@ -161,6 +161,8 @@ def audit_day(
             before,
             f"Audit {symbol} five-minute collections for {day}",
         )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(encoded(record))
     else:
         record["checkedThrough"] = old["checkedThrough"]
     gaps = outstanding(slots, {}, end, now)
@@ -210,6 +212,23 @@ def notify(record, gaps, known):
         )
 
 
+def archived_batches(directory, book, day, start, end):
+    symbol = book["symbol"]
+    archive = json.loads(
+        (directory / f"intraday/{symbol.lower()}/{day}.json").read_bytes()
+    )
+    if (
+        archive["version"],
+        archive["symbol"],
+        archive["day"],
+        archive["modelHash"],
+        archive["openAt"],
+        archive["closeAt"],
+    ) != (TAPE_VERSION, symbol, day, book["modelHash"], iso(start), iso(end)):
+        raise ValueError("Wrong archive")
+    return archive["batches"]
+
+
 def run(directory, symbol):
     now = datetime.now(UTC)
     today = now.astimezone(NY).date()
@@ -242,19 +261,7 @@ def run(directory, symbol):
         row = book["days"].get(day, {})
         batches = row.get("batches", [])
         if row.get("historyArchived"):
-            archive = json.loads(
-                (directory / f"intraday/{symbol.lower()}/{day}.json").read_bytes()
-            )
-            if (
-                archive["version"],
-                archive["symbol"],
-                archive["day"],
-                archive["modelHash"],
-                archive["openAt"],
-                archive["closeAt"],
-            ) != (TAPE_VERSION, symbol, day, book["modelHash"], iso(start), iso(end)):
-                raise ValueError("Wrong archive")
-            batches = archive["batches"]
+            batches = archived_batches(directory, book, day, start, end)
         elif "batches" not in row and row.get("latest"):
             # Legacy summary-only days still provide the last actual collection
             # and sometimes the poll which first detected a warning.

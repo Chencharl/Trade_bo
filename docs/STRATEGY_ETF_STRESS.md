@@ -119,3 +119,33 @@ If the source fails or returns a stale quote, the live job tries again after 8 a
 The GitHub job assigns the owner one collection-incident issue per ETF and trading day. Later audits update its counts, including recovered prices. A hosted session clock starts from premarket or midday schedules, a completed forward-ledger run, or a manual dispatch. Once running, it reads exchange hours and checks receipts throughout the session, independently of subsequent five-minute cron events. Two bounded shifts cover a full day. If a fresh receipt is missing it dispatches the collector, then checks again after three minutes. A separate timer on the owner's signed-in Mac reads the published exchange calendar and checks receipt coverage. It can dispatch a targeted retry after one minute and check again after three. It also checks the last window after an early or regular close. The Mac must be awake, online and signed in to GitHub CLI. GitHub's own schedule works independently. Neither trigger guarantees delivery during a simultaneous outage. The dashboard and the Mac timer do not need a browser or chat left open. Refresh the standalone backup with `python3 scripts/install_spy_watchdog.py --intraday`.
 
 ![Local verification of the December 7 sampling log. The December 8 retrieval times shown are from the local check. The live site reports the retrieval times of its own published audit.](etf-sampling-coverage.png)
+
+## Replaying recovered prices
+
+Open a trading date in the session monitor. The blue dots are scores the collector actually recorded. The brown dots answer a different question: using the opening and frozen model for that date, what score would the saved historical minute close have produced? Both funds use the same time and score scales. Expand **Inspect sampled scores** for the price, exact market time and retrieval time of each dot.
+
+| Session (ET) | Fund | Live scores | Recovered prices scored | Lowest replay score (ET) | Replay points below 50% | Official close |
+| ------------ | ---- | ----------: | ----------------------: | ------------------------ | ----------------------: | -------------- |
+| 2026-12-07   | SPY  |           0 |                      78 | 68.10% at 10:07          |                       0 | 68.91%, held   |
+| 2026-12-07   | VTI  |           0 |                      78 | 68.10% at 14:57          |                       0 | 68.35%, held   |
+| 2026-12-08   | SPY  |          32 |                      70 | 65.49% at 09:52          |                       0 | 66.50%, held   |
+| 2026-12-08   | VTI  |          32 |                      70 | 65.71% at 09:52          |                       0 | 66.40%, held   |
+
+Across 296 recovered prices there were zero sampled breaches and thus zero evidenced additional first alerts. Between sampled times, the score is unknown. Each fund's December 7 opening receipt arrived after the session. On December 8 the first 44 recovered points per fund also preceded its opening receipt. Those points could only be scored retrospectively. [December 7 monitor](https://chencharl.github.io/Trade_bo/?session=2026-12-07#lab-open) · [December 8 monitor](https://chencharl.github.io/Trade_bo/?session=2026-12-08#lab-open) · [Pinned source receipts](https://github.com/Chencharl/Trade_bo/tree/1b74fc18c119bdbcbe08ed1d764cbdfdead9b231)
+
+![December 8 recovered-price replay with recorded scores, recovered samples and both official holds.](etf-recovery-replay.png)
+
+The replay contract is `etf-recovery-replay-1`. For each missed five-minute collection window, score only the saved close of the one-minute bar ending at the scheduled time. Use the fund’s frozen weights and seed, its daily history up to the preceding close, and the verified opening and distribution for the selected session. Without that opening, the price is visible and its score stays empty. Live scores retain their original values and timestamps. Each replay file identifies its input audit by SHA-256.
+
+The notification policy allows one first breach per fund per session. A recovered score strictly below 0.5 at or after the opening receipt supports one possible extra first alert if the live tape had none. If the live tape already shows a breach, an earlier eligible replay point can change its possible timing. Several low dots can belong to the same dip. Gaps provide no evidence for its duration or for a 5-, 10- or 15-minute confirmation. Only the official close receipt supplies the final trading decision. A replay never issues an alert or changes a paper order.
+
+The intraday workflow publishes a separate dated file under `replay/<fund>/` after auditing the saved samples. It rechecks the most recent seven calendar days as receipts arrive. To reproduce the table offline after fetching this public revision, run these commands at the repository root:
+
+```bash
+git fetch origin forward-data
+evidence=$(mktemp -d)
+git archive 1b74fc18c119bdbcbe08ed1d764cbdfdead9b231 | tar -x -C "$evidence"
+for fund in SPY VTI; do
+  python scripts/etf_replay.py "$evidence" --symbol "$fund" --day 2026-12-07 --day 2026-12-08
+done
+```
