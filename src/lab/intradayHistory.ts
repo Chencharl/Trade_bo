@@ -11,7 +11,14 @@ export type Batch = {
   openingAt: string | null
   points: QuotePoint[]
 }
-export type Reading = { at: number; price: number; score: number | null; split: boolean }
+export type Reading = {
+  at: number
+  price: number
+  score: number | null
+  split: boolean
+  pollAt: number
+  pollPrice: number
+}
 export type Crossing = { index: number; point: Reading; below: boolean; uncertain: boolean }
 export function validBatches(batches: Batch[], openAt: string, closeAt: string) {
   const start = Date.parse(openAt),
@@ -71,7 +78,14 @@ export function sessionPath(batches: Batch[]) {
     for (const [stamp, price, score] of batch.points) {
       const at = Date.parse(stamp)
       const split = newSegment || !previous || at - previous.at > 60000
-      const point = { at, price, score, split }
+      const point = {
+        at,
+        price,
+        score,
+        split,
+        pollAt: Date.parse(batch.at),
+        pollPrice: batch.price,
+      }
       readings.push(point)
       if (split || score === null) broken = true
       if (score !== null && score < 0.5 !== below) {
@@ -95,6 +109,27 @@ type Archive = {
   closeAt: string
   batches: Batch[]
 }
+export function validArchive(
+  r: Archive,
+  symbol: SymbolName,
+  day: string,
+  row: IntradayDay,
+  hash: string,
+) {
+  try {
+    return (
+      r.version === 'etf-intraday-2' &&
+      r.symbol === symbol &&
+      r.modelHash === hash &&
+      r.day === day &&
+      r.openAt === row.openAt &&
+      r.closeAt === row.closeAt &&
+      validBatches(r.batches, r.openAt, r.closeAt)
+    )
+  } catch {
+    return false
+  }
+}
 export function readHistory(
   symbol: SymbolName,
   day: string,
@@ -105,20 +140,6 @@ export function readHistory(
   return loadFundSnapshot<Archive>(
     'intraday/' + symbol.toLowerCase() + '/' + day + '.json',
     signal,
-    (r) => {
-      try {
-        return (
-          r.version === 'etf-intraday-2' &&
-          r.symbol === symbol &&
-          r.modelHash === hash &&
-          r.day === day &&
-          r.openAt === row.openAt &&
-          r.closeAt === row.closeAt &&
-          validBatches(r.batches, r.openAt, r.closeAt)
-        )
-      } catch {
-        return false
-      }
-    },
+    (r) => validArchive(r, symbol, day, row, hash),
   )
 }

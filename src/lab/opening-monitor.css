@@ -279,3 +279,76 @@
   stroke-width: 1.4;
   pointer-events: none;
 }
+.wait-study {
+  background: #fff;
+  border-top: 2px solid #365875;
+  margin: 8px 0 14px;
+  padding: 10px 8px;
+  color: #263e54;
+  font-variant-numeric: tabular-nums;
+}
+.wait-study h4 {
+  font-size: 17px;
+  margin: 0 0 3px;
+}
+.wait-study .wait-evidence {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.wait-study table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+.wait-study th,
+.wait-study td {
+  text-align: right;
+  vertical-align: middle;
+  padding: 5px 3px;
+  border-bottom: 1px solid #dbe2e9;
+}
+.wait-study thead th {
+  font-size: 11px;
+  color: #455c70;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.wait-study th:first-child {
+  text-align: left;
+}
+.wait-study tbody tr {
+  cursor: pointer;
+}
+.wait-study .wait-selected {
+  background: #eaf0f7;
+}
+.wait-study tbody button {
+  font: inherit;
+  border: 0;
+  background: none;
+  padding: 2px;
+  color: #234465;
+  font-weight: 600;
+}
+.wait-study details {
+  margin-top: 7px;
+  font-size: 13px;
+}
+.wait-study details p,
+.wait-study > p {
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 6px 0;
+}
+.wait-study details ul {
+  margin: 5px 0;
+  padding: 0;
+  list-style: none;
+  max-height: 260px;
+  overflow: auto;
+}
+.wait-study details li {
+  padding: 5px 0;
+  border-top: 1px solid #e3e9ee;
+}

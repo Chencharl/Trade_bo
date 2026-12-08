@@ -62,12 +62,16 @@ function SaleReceipt({ sale, t }: { sale: Sale; t: Text }) {
 }
 
 function Card({
+  waitIndex,
+  setWaitIndex,
   symbol,
   report,
   day,
   t,
 }: {
   symbol: SymbolName
+  waitIndex: number
+  setWaitIndex: (i: number) => void
   report: Monitor | null
   day: string
   t: Text
@@ -86,7 +90,16 @@ function Card({
         <h3>{symbol}</h3>
         <span>{day || '—'} ET</span>
       </header>
-      {day >= intradayStart && <IntradayPanel symbol={symbol} day={day} receipt={item} t={t} />}
+      {day >= intradayStart && (
+        <IntradayPanel
+          symbol={symbol}
+          day={day}
+          monitor={report}
+          t={t}
+          waitIndex={waitIndex}
+          setWaitIndex={setWaitIndex}
+        />
+      )}
       {!item ? (
         <p>{t('Awaiting a matching session receipt.', '等待本交易日的回执。')}</p>
       ) : (
@@ -236,6 +249,7 @@ export default function OpeningMonitor({ t }: { t: Text }) {
   const dates = Array.from(
     new Set([...Object.keys(spy.data?.days ?? {}), ...Object.keys(vti.data?.days ?? {})]),
   ).sort()
+  const [waitIndex, setWaitIndex] = useState(1)
   const [choice, choose] = useState(() => new URLSearchParams(location.search).get('session') || '')
   const today = time(new Date().toISOString()).slice(0, 10)
   const day = choice || dates.find((d) => d >= today) || dates.at(-1) || ''
@@ -301,8 +315,22 @@ export default function OpeningMonitor({ t }: { t: Text }) {
         ) : null,
       )}
       <div className="stress-pair">
-        <Card symbol="SPY" report={spy.data} day={day} t={t} />
-        <Card symbol="VTI" report={vti.data} day={day} t={t} />
+        <Card
+          symbol="SPY"
+          report={spy.data}
+          waitIndex={waitIndex}
+          setWaitIndex={setWaitIndex}
+          day={day}
+          t={t}
+        />
+        <Card
+          symbol="VTI"
+          report={vti.data}
+          waitIndex={waitIndex}
+          setWaitIndex={setWaitIndex}
+          day={day}
+          t={t}
+        />
       </div>
       <details className="stress-method">
         <summary>{t('How the price is checked', '条件价与盈亏口径')}</summary>

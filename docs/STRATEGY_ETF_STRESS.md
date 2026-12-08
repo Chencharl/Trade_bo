@@ -84,3 +84,24 @@ A first breach opens one owner-assigned GitHub issue per fund and session. Later
 In a retrospective check using the December 4 regular-session final prices, the provisional calculation and official ledger both gave 68.10% for SPY and 67.89% for VTI at display precision. A separate local replay used the December 4 minute closes, simulated five-minute polls and omitted the 11:47 and 11:52 ET collections. Each fund retained 373 distinct prices across 76 polls. Of these, 348 were eligible for scoring, and the omitted interval stayed blank. Both checks predate forward intraday collection. Generated tests cover a brief breach and recovery, delayed data, duplicate delivery attempts, and a holiday and early close.
 
 ![Generated session example with a selected SPY warning, a gap in the VTI warning and each fund’s closing decision.](etf-intraday-history.png)
+
+## Waiting for confirmation
+
+The session monitor compares every recorded dip below 50% for SPY and VTI, from the start of forward sampling through the selected New York trading date. Each table shows immediate confirmation alongside 5, 10 and 15 minutes of continuously sampled low scores. Select a wait in either table to inspect both funds under the same rule. The live monitor still sends its first-breach notification.
+
+- **Quick recoveries filtered** counts dips that returned to 50% or higher within the chosen wait, before a confirmation, with continuous coverage. An ongoing dip or an unobserved interval cannot establish a quick recovery.
+- **Sell days missed** counts official closing decisions that scheduled a sale when the rule had no confirmation that day. Each sale counts once, even on a day with several dips. The denominator is sale days with at least one eligible score. Sales without scores are listed separately. When there are no assessable sales the table shows a dash. Compare against the immediate row to isolate additional misses from waiting.
+- **Mean price move** is the equally weighted signed change from the first observed low-score price to the first qualifying quote, averaged over confirmed episodes. A negative value means the price fell further. The detail lists both prices and the collection time and latest price at which that alert could have been seen. A batch can include a recovery before it reaches the monitor. These prices describe a warning, while the separate official strategy prices its paper trade at the next opening.
+
+The calculation is `etf-warning-waits-1`. Each timer uses elapsed market timestamps. A break in collection, more than 60 seconds between quotes, or a missing score resets the clock at the next scored observation below 50%. A score of exactly 50% ends the episode. If a low run qualifies again after an outage before any observed recovery, that episode still counts only once per rule. The official close can establish a final recovery with continuous coverage to the bell. Only an eligible sample collected before the bell can trigger a confirmation. A missed close leaves the outcome unknown.
+
+On December 7 both funds officially held and neither had archived intraday scores. At the December 8 **13:24 ET** snapshot each had two eligible scores. All four were above 50%, the two collections were separated by a coverage gap, and the close was pending. That check contained zero sampled warnings and zero official sales. It cannot establish a preferred delay. [Public receipts at the checked revision](https://github.com/Chencharl/Trade_bo/tree/029e207f3fb959d43f4ecad29c4de9be100b05e1)
+
+To reproduce the comparison locally, fetch the public receipts and run the same calculator as the browser. Supply a commit in place of the branch name to repeat a particular snapshot.
+
+```bash
+git fetch origin forward-data
+node --import tsx scripts/compare-warning-waits.mjs origin/forward-data 2026-12-08
+```
+
+![Example using generated scores and prices. The tables show how increasing the wait can filter recoveries and also miss a closing sale.](etf-warning-waits.png)

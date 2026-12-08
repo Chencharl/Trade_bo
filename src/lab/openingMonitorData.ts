@@ -147,22 +147,25 @@ function validDay(day: string, v: OpenDay) {
   )
 }
 export const rankMonitor = (v: Monitor) => v.observations
+export function validMonitor(r: Monitor, symbol: SymbolName) {
+  try {
+    return (
+      r.version === 'etf-observed-open-1' &&
+      r.symbol === symbol &&
+      r.modelHash === '782089554c0bc852fe2727b6e3ca17b006684456633df2f772cac27ce5f0d2ca' &&
+      /^[a-f0-9]{40}$/.test(r.source) &&
+      Number.isInteger(r.observations) &&
+      r.observations > 0 &&
+      stamp(r.nextObservation) &&
+      Object.keys(r.days).length > 0 &&
+      Object.entries(r.days).every(([d, v]) => validDay(d, v))
+    )
+  } catch {
+    return false
+  }
+}
 export function loadMonitor(symbol: SymbolName, signal: AbortSignal) {
-  return loadFundSnapshot<Monitor>('open-' + symbol.toLowerCase() + '.json', signal, (r) => {
-    try {
-      return (
-        r.version === 'etf-observed-open-1' &&
-        r.symbol === symbol &&
-        r.modelHash === '782089554c0bc852fe2727b6e3ca17b006684456633df2f772cac27ce5f0d2ca' &&
-        /^[a-f0-9]{40}$/.test(r.source) &&
-        Number.isInteger(r.observations) &&
-        r.observations > 0 &&
-        stamp(r.nextObservation) &&
-        Object.keys(r.days).length > 0 &&
-        Object.entries(r.days).every(([d, v]) => validDay(d, v))
-      )
-    } catch {
-      return false
-    }
-  })
+  return loadFundSnapshot<Monitor>('open-' + symbol.toLowerCase() + '.json', signal, (r) =>
+    validMonitor(r, symbol),
+  )
 }

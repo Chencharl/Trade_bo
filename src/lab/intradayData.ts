@@ -118,26 +118,25 @@ function validDay(day: string, r: IntradayDay) {
   return c === null
 }
 export const rankIntraday = (r: IntradayBook) => r.revision
+export function validIntradayBook(r: IntradayBook, symbol: SymbolName) {
+  try {
+    return (
+      ['etf-intraday-1', 'etf-intraday-2'].includes(r.version) &&
+      r.symbol === symbol &&
+      r.modelHash === '782089554c0bc852fe2727b6e3ca17b006684456633df2f772cac27ce5f0d2ca' &&
+      Number.isInteger(r.revision) &&
+      r.revision > 0 &&
+      r.days !== null &&
+      typeof r.days === 'object' &&
+      !Array.isArray(r.days) &&
+      Object.entries(r.days).every(([k, v]) => validDay(k, v))
+    )
+  } catch {
+    return false
+  }
+}
 export function readIntraday(symbol: SymbolName, signal: AbortSignal) {
-  return loadFundSnapshot<IntradayBook>(
-    'intraday-' + symbol.toLowerCase() + '.json',
-    signal,
-    (r) => {
-      try {
-        return (
-          ['etf-intraday-1', 'etf-intraday-2'].includes(r.version) &&
-          r.symbol === symbol &&
-          r.modelHash === '782089554c0bc852fe2727b6e3ca17b006684456633df2f772cac27ce5f0d2ca' &&
-          Number.isInteger(r.revision) &&
-          r.revision > 0 &&
-          r.days !== null &&
-          typeof r.days === 'object' &&
-          !Array.isArray(r.days) &&
-          Object.entries(r.days).every(([k, v]) => validDay(k, v))
-        )
-      } catch {
-        return false
-      }
-    },
+  return loadFundSnapshot<IntradayBook>('intraday-' + symbol.toLowerCase() + '.json', signal, (r) =>
+    validIntradayBook(r, symbol),
   )
 }
