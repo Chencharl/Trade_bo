@@ -1,0 +1,220 @@
+.minute-research {
+  color: #213b55;
+  margin: 18px 0 36px;
+  font-variant-numeric: tabular-nums;
+}
+.wait-mast h2 {
+  font-size: clamp(25px, 3vw, 42px);
+  letter-spacing: -0.04em;
+  margin: 0 0 6px;
+}
+.wait-mast p,
+.wait-note,
+.minute-research small,
+.wait-method p {
+  color: #455e75;
+  font-size: 13px;
+}
+.wait-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 20px;
+  border-bottom: 1px solid #a5b7c8;
+}
+.wait-periods button,
+.wait-events button {
+  font: inherit;
+  color: #284c70;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+.wait-periods button {
+  padding: 9px 12px;
+  border-bottom: 3px solid transparent;
+}
+.wait-periods [aria-pressed='true'] {
+  color: #143c60;
+  border-color: #28669b;
+  font-weight: 700;
+}
+.wait-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.wait-pair article {
+  min-width: 0;
+  background: white;
+  border: 1px solid #c7d4e0;
+  border-top: 3px solid #41678d;
+  padding: 12px 14px;
+}
+.wait-pair header,
+.wait-controls {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px 16px;
+}
+.wait-pair header {
+  justify-content: space-between;
+}
+.wait-pair h3,
+.wait-controls h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.wait-pair header span,
+.wait-controls label,
+.wait-controls a {
+  font-size: 13px;
+}
+.minute-research table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 10px 0;
+}
+.minute-research th,
+.minute-research td {
+  text-align: right;
+  padding: 7px 4px;
+  border-bottom: 1px solid #dce4ec;
+}
+.minute-research tr > :first-child {
+  text-align: left;
+}
+.minute-research thead th {
+  font-weight: 600;
+  background: #edf2f7;
+}
+.minute-research small {
+  display: block;
+  font-size: 12px;
+}
+.minute-research details,
+.minute-research caption {
+  font-size: 13px;
+  margin: 9px 0;
+  text-align: left;
+}
+.minute-research summary {
+  cursor: pointer;
+}
+.wait-controls {
+  border-top: 1px solid #afc1d1;
+  padding: 16px 0 12px;
+  margin-top: 20px;
+}
+.wait-controls h3 {
+  margin-right: auto;
+}
+.wait-controls select {
+  padding: 6px;
+  max-width: 100%;
+  font: inherit;
+}
+.minute-research svg {
+  width: 100%;
+  background: #f1f5f8;
+  display: block;
+}
+.minute-research svg text {
+  font: 11px sans-serif;
+  fill: #475c71;
+}
+.wait-events button {
+  text-decoration: underline;
+  padding: 2px;
+}
+.wait-events .selected {
+  background: #e8f0f6;
+}
+.wait-scroll {
+  max-height: 240px;
+  overflow: auto;
+}
+.wait-method {
+  padding-top: 9px;
+}
+@media (max-width: 850px) {
+  .wait-pair {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+@media (max-width: 400px) {
+  .wait-pair article {
+    padding: 8px;
+  }
+  .minute-research table {
+    font-size: 12px;
+  }
+  .minute-research th,
+  .minute-research td {
+    padding: 5px 2px;
+  }
+  .wait-periods button {
+    font-size: 13px;
+    padding: 6px;
+  }
+}
+.spy-main .minute-research table {
+  display: table;
+  table-layout: fixed;
+}
+.spy-main .minute-research tbody {
+  display: table-row-group;
+}
+.spy-main .minute-research thead {
+  display: table-header-group;
+  position: static;
+  clip-path: none;
+  width: auto;
+  height: auto;
+  overflow: visible;
+}
+.spy-main .minute-research tbody tr {
+  display: table-row;
+}
+.spy-main .minute-research :is(th, td) {
+  display: table-cell;
+  text-align: right;
+  padding: 7px 4px;
+  font-size: 13px;
+  border-bottom: 1px solid #dce4ec;
+  overflow-wrap: anywhere;
+}
+.spy-main .minute-research tr > :first-child {
+  text-align: left;
+}
+.spy-main .minute-research td:before {
+  content: none;
+}
+@media (max-width: 400px) {
+  .spy-main .minute-research :is(th, td) {
+    font-size: 12px;
+    padding: 5px 2px;
+  }
+}
+
+.spy-main .minute-research .wait-mast h2 {
+  font-size: clamp(25px, 3vw, 39px);
+  line-height: 1.2;
+}
+.spy-main .minute-research .wait-note {
+  margin: 9px 0 13px;
+  line-height: 1.55;
+}
+.spy-main .minute-research .wait-reading {
+  margin: 8px 0;
+  font-size: 14px;
+  color: #344c61;
+}
+.spy-main .minute-research table,
+.spy-main .minute-research :is(th, td) {
+  white-space: normal;
+}

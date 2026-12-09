@@ -152,6 +152,8 @@ done
 
 ## One-minute replay on December 7 and 8
 
+The [expanded minute study](STRATEGY_MINUTE_WAITS.md) covers both ETFs from January 2022 and compares confirmation waits against historical and recorded closing decisions.
+
 Did a brief model warning fall between the five-minute collections? On these two dates, all 1,560 regular-session minute closes were available. None produced a score below 50%. The closest approach for both funds was at 09:54 ET on December 8, two minutes after the lowest five-minute replay point. The new minute scores agreed with the earlier replay at all 296 overlapping prices to the stored precision.
 
 | Trading date (ET) | Fund | Minute closes before / after opening receipt | Lowest minute score (ET) | Sampled low stretches | Possible after-receipt alerts (5 / 10 / 15 min) |

@@ -310,7 +310,7 @@ export default function OpeningMonitor({
         )}
       </p>
       <nav className="minute-links" aria-label={t('Minute replay dates', '分钟回放日期')}>
-        <span>{t('One-minute replay', '一分钟回放')}</span>
+        <a href="#lab-minute">{t('Compare all minute warnings', '比较全样本分钟预警')}</a>
         {minuteDays.map((d) => (
           <a
             key={d}

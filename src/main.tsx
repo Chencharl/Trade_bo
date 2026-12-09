@@ -16,6 +16,7 @@ const currentRoute = () =>
     ? 'daily'
     : window.location.hash === '#lab' ||
         window.location.hash === '#lab-open' ||
+        window.location.hash === '#lab-minute' ||
         window.location.hash === '#lab-stress' ||
         window.location.hash === '#lab-forward' ||
         window.location.hash === '#lab-etfs' ||
@@ -112,6 +113,7 @@ function Root() {
       {(route === 'daily' ||
         route === '#lab' ||
         route === '#lab-open' ||
+        route === '#lab-minute' ||
         route === '#lab-stress' ||
         route === '#lab-forward' ||
         route === '#lab-etfs' ||
@@ -121,6 +123,7 @@ function Root() {
           <SpyDailyPage
             latest={route === '#lab' || route === '#lab-etf-reviews'}
             observed={route === '#lab-open'}
+            minute={route === '#lab-minute'}
             stress={route === '#lab-stress'}
             forward={route === '#lab-forward'}
             paired={route === '#lab-etfs'}

@@ -1,4 +1,5 @@
 import StressStudy from './StressStudy'
+import MinuteWaitStudy from './MinuteWaitStudy'
 import OpeningMonitor from './OpeningMonitor'
 import LatestPositions from './LatestPositions'
 import { useState, useEffect, useRef } from 'react'
@@ -397,6 +398,7 @@ export default function SpyDailyPage({
   reviews = false,
   latest = false,
   observed = false,
+  minute = false,
   stress = false,
 }: {
   forward?: boolean
@@ -404,6 +406,7 @@ export default function SpyDailyPage({
   launch?: boolean
   reviews?: boolean
   observed?: boolean
+  minute?: boolean
   stress?: boolean
   latest?: boolean
 }) {
@@ -421,7 +424,7 @@ export default function SpyDailyPage({
     [err, setErr] = useState(false),
     [attempt, retry] = useState(0)
   useEffect(() => {
-    if (observed || stress || forward || paired || launch || reviews) return
+    if (minute || observed || stress || forward || paired || launch || reviews) return
     const c = new AbortController()
     setErr(false)
     Promise.all(
@@ -450,25 +453,35 @@ export default function SpyDailyPage({
         if (!c.signal.aborted) setErr(true)
       })
     return () => c.abort()
-  }, [attempt, forward, paired, launch, reviews, stress, observed])
+  }, [attempt, forward, paired, launch, reviews, stress, observed, minute])
   return (
     <div className="atlas-app lab-app" lang={zh ? 'zh-CN' : 'en'}>
       <LabHeader />
       <main className="lab-main spy-main">
         <div className="spy-mast">
           <h1>Strategy Lab</h1>
-          {forward ? (
-            <a href="#lab">{t('Historical test', '历史回测')}</a>
+          {minute ? (
+            <>
+              <a href="#lab">{t('Research home', '研究首页')}</a>
+              <a href="#lab-open">{t('Session monitor', '盘中跟踪')}</a>
+            </>
           ) : (
-            <a href="#lab-forward">{t('Forward test', '前向测试')}</a>
+            <>
+              {forward ? (
+                <a href="#lab">{t('Historical test', '历史回测')}</a>
+              ) : (
+                <a href="#lab-forward">{t('Forward test', '前向测试')}</a>
+              )}
+              {!reviews && (
+                <a href="#lab-etf-reviews">{t('Daily & weekly reviews', '每日与每周复盘')}</a>
+              )}
+              <a href="#lab-minute">{t('Minute warning study', '分钟预警研究')}</a>
+              {paired && <a href="#lab-etf-launch">{t('Dec 3–4 recap', '12 月 3–4 日复盘')}</a>}
+              {!paired && <a href="#lab-etfs">{t('SPY vs VTI', 'SPY 与 VTI')}</a>}
+              <a href="#lab-spy-costs">{t('Trading costs', '交易成本')}</a>
+              <a href="#lab-workbench">{t('Monthly workbench', '月度回测工作台')} ↗</a>
+            </>
           )}
-          {!reviews && (
-            <a href="#lab-etf-reviews">{t('Daily & weekly reviews', '每日与每周复盘')}</a>
-          )}
-          {paired && <a href="#lab-etf-launch">{t('Dec 3–4 recap', '12 月 3–4 日复盘')}</a>}
-          {!paired && <a href="#lab-etfs">{t('SPY vs VTI', 'SPY 与 VTI')}</a>}
-          <a href="#lab-spy-costs">{t('Trading costs', '交易成本')}</a>
-          <a href="#lab-workbench">{t('Monthly workbench', '月度回测工作台')} ↗</a>
           <button
             lang={zh ? 'en' : 'zh-CN'}
             onClick={() => {
@@ -485,7 +498,9 @@ export default function SpyDailyPage({
         </div>
         {latest && !reviews && <OpeningMonitor t={t} showCoverage={false} />}
         {latest && <LatestPositions t={t} />}
-        {observed ? (
+        {minute ? (
+          <MinuteWaitStudy t={t} />
+        ) : observed ? (
           <OpeningMonitor t={t} />
         ) : stress ? (
           <StressStudy t={t} />
