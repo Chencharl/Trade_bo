@@ -474,6 +474,9 @@ function Study({ data, t }: { data: Index; t: Text }) {
           {t('days both funds fell below 50%', '天两组都出现低于 50% 的分钟收盘分数')}
         </p>
       </div>
+      <a href="#lab-open">
+        {t('Follow the two frozen forward rules →', '跟踪已固定的两条前向规则 →')}
+      </a>
       <div className="wait-periods" role="group" aria-label={t('Evidence period', '证据时段')}>
         {phases.map((p) => (
           <button

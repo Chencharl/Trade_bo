@@ -14,6 +14,7 @@ from http.client import HTTPException
 import numpy as np
 from exchange_calendars import get_calendar
 
+from etf_forward_checks import START as MINUTE_WARNING_START
 from etf_open_monitor import scan
 from etf_signal_alerts import eastern
 from etf_stress import encoded, projected_scores
@@ -332,7 +333,11 @@ def outcome(closing):
 
 
 def sync_issues(book):
-    warnings = [(d, r) for d, r in book["days"].items() if r["first"]]
+    warnings = [
+        (d, r)
+        for d, r in book["days"].items()
+        if d < MINUTE_WARNING_START and r["first"]
+    ]
     if not warnings:
         return
     known = bot_issues(details=True)

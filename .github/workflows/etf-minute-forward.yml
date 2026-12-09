@@ -1,0 +1,58 @@
+name: ETF minute forward warnings
+
+on:
+  schedule:
+    - cron: '18 9-15 * * 1-5'
+      timezone: America/New_York
+    - cron: '11 16 * * 1-5'
+      timezone: America/New_York
+  workflow_dispatch:
+    inputs:
+      register:
+        description: Register the next eligible session without polling
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etf-minute-forward-writer
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 235
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: forward-data
+          path: .forward-data
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/requirements-forward.txt
+      - run: python -m pip install -r scripts/requirements-forward.txt
+      - name: Record timely minute closes and notify the owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REGISTER: ${{ inputs.register }}
+        run: |
+          args=()
+          if [[ "$REGISTER" == true ]]; then args+=(--register); fi
+          python scripts/etf_minute_forward.py .forward-data "${args[@]}"
+      - name: Verify the initial closing and opening register
+        if: inputs.register
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/etf_forward_checks.py .forward-data

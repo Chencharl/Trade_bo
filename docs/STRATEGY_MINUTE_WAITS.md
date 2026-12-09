@@ -4,6 +4,8 @@ Across 1,228 trading dates with real minute prices for both ETFs, the frozen mod
 
 ![Minute wait comparisons and the two November 25 warning charts](etf-minute-wait-study.png)
 
+The prospective comparison of the immediate and five-minute rules begins December 10, 2026. [Forward protocol and delivery](STRATEGY_FORWARD_MINUTE_ALERTS.md)
+
 ## What changed when the wait increased?
 
 The table uses historical minute closes and independently reconstructed daily closing decisions. A closing exit requires the preceding daily decision to hold and the current daily decision to move to cash. A strategy that stays in cash does not generate another exit. SPY has 66 such exits and VTI has 65. The mean return is measured over confirmed low stretches, so each wait has its own sample of prices.

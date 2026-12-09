@@ -6,7 +6,7 @@ I built TradeBo to study one question: when a strategy sells to avoid a loss, do
 
 Open SPY and VTI side by side to see what each strategy will hold at the next New York open and why. Each card shows the model’s distance from its cutoff, the monthly trend condition, and the last simulated trade. When a position changes, TradeBo sends the owner a GitHub notification and checks the fill after the next exchange opening.
 
-How long should a low score last before raising a warning? SPY and VTI both dipped below 50% on 99 dates in the minute replay. Compare a 5-, 10- or 15-minute wait, then select a date to see the confirmations, price changes and closing decision. [Compare the waits](https://chencharl.github.io/Trade_bo/#lab-minute) · [Data and counting rules](docs/STRATEGY_MINUTE_WAITS.md)
+From December 10, 2026, the forward test records two alerts side by side. One fires at the first low minute close. The other waits for five uninterrupted minutes below 50%. Open a session to see the price change during the wait, any recovery, the closing decision and the next paper fill. [Forward alerts](https://chencharl.github.io/Trade_bo/#lab-open) · [Why test five minutes?](docs/STRATEGY_MINUTE_WAITS.md)
 
 In the stress test, choose a past sell-off or enter your own opening gap and intraday move. The two charts show when each model would sell and what that delay would cost on your position. [December 4 starting positions and results](docs/STRATEGY_ETF_STRESS.md)
 

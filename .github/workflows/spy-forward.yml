@@ -87,6 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      issues: write
       contents: write
     steps:
       - uses: actions/checkout@v7
@@ -101,6 +102,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/etf_session_reviews.py .forward-data --publish
+      - name: Match forward warnings to official closing and opening receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/etf_forward_checks.py .forward-data --notify
       - name: Update the dated recap from the published ledgers
         if: needs.record.outputs.recap_final != 'true'
         env:

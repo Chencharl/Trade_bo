@@ -3,6 +3,7 @@ import { ledger, time, vtiLedger, type SymbolName } from './forwardLedger'
 import { loadMonitor, rankMonitor, type Monitor, type Sale } from './openingMonitorData'
 import { pct, type Text } from './spyDaily'
 import { usePublicSnapshot } from './useForwardLedger'
+import ForwardWarnings, { useWarningSessions, warningStart } from './ForwardWarnings'
 import IntradayPanel from './IntradayPanel'
 import { intradayStart } from './intradayData'
 import RecoveryReplay from './RecoveryReplay'
@@ -256,8 +257,13 @@ export default function OpeningMonitor({
 }) {
   const spy = useMonitor('SPY'),
     vti = useMonitor('VTI')
+  const warningDates = useWarningSessions()
   const dates = Array.from(
-    new Set([...Object.keys(spy.data?.days ?? {}), ...Object.keys(vti.data?.days ?? {})]),
+    new Set([
+      ...Object.keys(spy.data?.days ?? {}),
+      ...Object.keys(vti.data?.days ?? {}),
+      ...warningDates,
+    ]),
   ).sort()
   const [waitIndex, setWaitIndex] = useState(1)
   const [choice, choose] = useState(() => new URLSearchParams(location.search).get('session') || '')
@@ -309,6 +315,16 @@ export default function OpeningMonitor({
           </button>
         )}
       </p>
+      {day >= warningStart && /^\d{4}-\d{2}-\d{2}$/.test(day) ? (
+        <ForwardWarnings key={day} day={day} t={t} />
+      ) : (
+        <p>
+          <a href={'?session=' + warningStart + '#lab-open'}>
+            {t('Forward alerts · immediate vs 5 minutes', '前向预警 · 立即与满 5 分钟')} ·{' '}
+            {warningStart} ↗
+          </a>
+        </p>
+      )}
       <nav className="minute-links" aria-label={t('Minute replay dates', '分钟回放日期')}>
         <a href="#lab-minute">{t('Compare all minute warnings', '比较全样本分钟预警')}</a>
         {minuteDays.map((d) => (
@@ -376,8 +392,8 @@ export default function OpeningMonitor({
         <summary>{t('How the price is checked', '条件价与盈亏口径')}</summary>
         <p>
           {t(
-            'Each check saves new minute closes and the latest regular-session trade. Missing polls leave gaps. A brief move between samples can go unseen. The first sampled score below 50% opens one GitHub issue per fund and session. The official closing receipt updates that issue.',
-            '每次保留新取得的分钟收盘价和最新常规时段成交价。开盘回执前分数留空，漏采时曲线断开。每只 ETF 每天首次采到低于 50% 的分数时发送一次 GitHub 提醒，收盘后在同一条记录核对。',
+            'Each check saves new minute closes and the latest regular-session trade. Missing polls leave gaps. A brief move between samples can go unseen. From December 10 the paired forward rules use fresh minute closes. Each new low stretch and each five-minute confirmation have separate GitHub delivery receipts.',
+            '每次保留新取得的分钟收盘价和最新常规时段成交价。开盘回执前分数留空，漏采时曲线断开。12 月 10 日起，每段新低分及其满五分钟确认分别发送 GitHub 提醒，记录实际发出时间。',
           )}
         </p>
         <p>

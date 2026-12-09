@@ -1,0 +1,12 @@
+{
+  "version": "etf-minute-forward-1",
+  "start": "2026-12-10",
+  "symbols": ["SPY", "VTI"],
+  "calendar": "XNYS",
+  "timezone": "America/New_York",
+  "modelHash": "782089554c0bc852fe2727b6e3ca17b006684456633df2f772cac27ce5f0d2ca",
+  "threshold": 0.5,
+  "waitMinutes": [0, 5],
+  "barSeconds": 60,
+  "maxArrivalSecondsExclusive": 60
+}
