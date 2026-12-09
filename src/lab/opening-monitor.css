@@ -539,3 +539,69 @@
     padding: 4px;
   }
 }
+.minute-links {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+.minute-links a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.minute-links [aria-current] {
+  font-weight: bold;
+}
+.minute-replay article header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.minute-replay article header span,
+.minute-clock {
+  font-size: 12px;
+}
+.minute-replay article p {
+  margin: 5px 0;
+}
+.minute-finding {
+  font-size: 17px;
+}
+.minute-plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #f3f6fa;
+  margin: 10px 0 4px;
+}
+.minute-plot text {
+  font: 11px sans-serif;
+  fill: #3d5064;
+}
+.minute-before {
+  fill: #74808c;
+  background: #74808c;
+}
+.minute-after {
+  fill: #2459a4;
+  background: #2459a4;
+}
+.minute-replay caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 8px 0 4px;
+}
+.minute-replay th i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+.minute-replay details {
+  margin: 8px 0;
+  font-size: 13px;
+}

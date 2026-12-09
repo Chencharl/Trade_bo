@@ -149,3 +149,32 @@ for fund in SPY VTI; do
   python scripts/etf_replay.py "$evidence" --symbol "$fund" --day 2026-12-07 --day 2026-12-08
 done
 ```
+
+## One-minute replay on December 7 and 8
+
+Did a brief model warning fall between the five-minute collections? On these two dates, all 1,560 regular-session minute closes were available. None produced a score below 50%. The closest approach for both funds was at 09:54 ET on December 8, two minutes after the lowest five-minute replay point. The new minute scores agreed with the earlier replay at all 296 overlapping prices to the stored precision.
+
+| Trading date (ET) | Fund | Minute closes before / after opening receipt | Lowest minute score (ET) | Sampled low stretches | Possible after-receipt alerts (5 / 10 / 15 min) |
+| ----------------- | ---- | -------------------------------------------- | ------------------------ | --------------------: | ----------------------------------------------- |
+| Dec 7             | SPY  | 390 / 0                                      | 67.88% at 09:36          |                     0 | No eligible time                                |
+| Dec 7             | VTI  | 390 / 0                                      | 68.01% at 09:36          |                     0 | No eligible time                                |
+| Dec 8             | SPY  | 224 / 166                                    | 65.43% at 09:54          |                     0 | 0 / 0 / 0                                       |
+| Dec 8             | VTI  | 224 / 166                                    | 65.67% at 09:54          |                     0 | 0 / 0 / 0                                       |
+
+The blue-gray session monitor includes both dates. Gray dots use opening receipts that became available later. Blue dots fall at or after receipt arrival. The table compares the same waits separately on each side of that boundary. On December 8 the first eligible minute closed at 13:15 ET. The four official closes all held. The absence of low minute closes leaves these two sessions unable to distinguish which waiting rule works better. A dip and recovery inside one minute would also escape this test. [December 7](https://chencharl.github.io/Trade_bo/?session=2026-12-07#lab-open) · [December 8](https://chencharl.github.io/Trade_bo/?session=2026-12-08#lab-open)
+
+![December 8 minute-score replay showing both funds, the opening receipt times and the three confirmation counts.](etf-minute-replay.png)
+
+**Timing.** The research contract is `etf-minute-close-replay-1`. Each observation uses the regular-session close of a one-minute bar, labeled at its ending time from 09:31 through 16:00 ET. A low stretch starts at the first close strictly below 50% and recovers at the first close at or above 50%. Duration runs from the first observed low to the observed recovery. If either boundary is unobserved, duration stays blank. Gaps split the observed stretches. They may hide either a continued low or a recovery.
+
+**Confirmations.** A 5-minute wait starting at a low 10:00 close can first qualify at 10:05 if all six closes are low. Each rule counts once per continuous stretch in each receipt period. A missing bar or a change in receipt availability resets the clock. The 16:00 bar helps measure the stretch, but the bell ends intraday alert eligibility. These are simulated counts. Live alerts, their timestamps and paper orders keep using their original records.
+
+**Reproduction.** Yahoo Finance supplied the regular-session one-minute chart responses, retrieved December 9, 2026. The generator verifies the symbol, currency, exchange time zone and bar interval, then evaluates the fund's locked model with its preceding history and verified opening. The published file contains derived scores in integer millionths, rounded down to preserve the threshold, with a null at any missing minute. Each fund and date includes the SHA-256 of its normalized time/price pairs, frozen model and seed identifiers, and overlap counts. [Derived minute scores](../public/research/etf-minute-replay.json) · [Pinned opening and five-minute receipts](https://github.com/Chencharl/Trade_bo/tree/f9cfecc2014c38b8fb9c304cd0ee54da695185a4)
+
+To rebuild, install the forward dependencies and fetch the evidence branch. Supply a private directory for the four original chart files. The command uses the existing files offline, downloading any missing file while the provider still serves that history. To rerun the duration and confirmation checks from the published scores, run `npm test`.
+
+```bash
+git fetch origin forward-data
+python scripts/etf_minute_replay.py /path/to/private/chart-archive > /tmp/etf-minute-replay.json
+cmp /tmp/etf-minute-replay.json public/research/etf-minute-replay.json
+```

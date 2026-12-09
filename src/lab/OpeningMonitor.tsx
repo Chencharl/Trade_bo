@@ -6,6 +6,8 @@ import { usePublicSnapshot } from './useForwardLedger'
 import IntradayPanel from './IntradayPanel'
 import { intradayStart } from './intradayData'
 import RecoveryReplay from './RecoveryReplay'
+import MinuteReplay from './MinuteReplay'
+import { minuteDays } from './minuteReplayData'
 import SamplingCoverage from './SamplingCoverage'
 import './stress.css'
 import './opening-monitor.css'
@@ -307,6 +309,22 @@ export default function OpeningMonitor({
           </button>
         )}
       </p>
+      <nav className="minute-links" aria-label={t('Minute replay dates', '分钟回放日期')}>
+        <span>{t('One-minute replay', '一分钟回放')}</span>
+        {minuteDays.map((d) => (
+          <a
+            key={d}
+            aria-current={showCoverage && day === d ? 'date' : undefined}
+            onClick={() => {
+              if (showCoverage) choose(d)
+            }}
+            href={'?session=' + d + '#lab-open'}
+          >
+            {d.slice(5)}
+          </a>
+        ))}
+      </nav>
+      {showCoverage && minuteDays.some((d) => d === day) && <MinuteReplay day={day} t={t} />}
       {(
         [
           ['SPY', spy],

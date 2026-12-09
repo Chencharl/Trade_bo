@@ -52,7 +52,41 @@ def live_slots(batches, start, end):
     return result
 
 
-def read_bars(symbol, start, end):
+def parse_minute_bars(raw, symbol, start, end):
+    chart = json.loads(raw)["chart"]["result"][0]
+    meta = chart["meta"]
+    if [
+        meta.get(k)
+        for k in (
+            "symbol",
+            "currency",
+            "exchangeTimezoneName",
+            "instrumentType",
+            "dataGranularity",
+        )
+    ] != [symbol, "USD", "America/New_York", "ETF", "1m"]:
+        raise ValueError("Unexpected minute feed")
+    prices = chart["indicators"]["quote"][0]["close"]
+    stamps = chart["timestamp"]
+    if stamps != sorted(set(stamps)) or len(stamps) != len(prices):
+        raise ValueError("Invalid bar chronology")
+    bars = {}
+    for timestamp, price in zip(stamps, prices):
+        t = datetime.fromtimestamp(timestamp, UTC)
+        if start <= t < end and t.second == 0 and price is not None:
+            if not math.isfinite(price) or price <= 0:
+                raise ValueError("Invalid minute price")
+            bars[iso(t + timedelta(minutes=1))] = price
+    return bars
+
+
+def read_bars(symbol, start, end, *, archive=None):
+    if archive is not None and archive.is_file():
+        raw = archive.read_bytes()
+        return (
+            parse_minute_bars(raw, symbol, start, end),
+            hashlib.sha256(raw).hexdigest(),
+        )
     args = f"period1={int(start.timestamp())}&period2={int(end.timestamp())}&interval=1m&includePrePost=false"
     for host in ("query1", "query2"):
         try:
@@ -60,30 +94,9 @@ def read_bars(symbol, start, end):
                 None,
                 f"https://{host}.finance.yahoo.com/v8/finance/chart/{symbol}?{args}",
             )
-            chart = json.loads(raw)["chart"]["result"][0]
-            meta = chart["meta"]
-            if [
-                meta.get(k)
-                for k in (
-                    "symbol",
-                    "currency",
-                    "exchangeTimezoneName",
-                    "instrumentType",
-                    "dataGranularity",
-                )
-            ] != [symbol, "USD", "America/New_York", "ETF", "1m"]:
-                raise ValueError("Unexpected minute feed")
-            prices = chart["indicators"]["quote"][0]["close"]
-            stamps = chart["timestamp"]
-            if stamps != sorted(set(stamps)) or len(stamps) != len(prices):
-                raise ValueError("Invalid bar chronology")
-            bars = {}
-            for timestamp, price in zip(stamps, prices):
-                t = datetime.fromtimestamp(timestamp, UTC)
-                if start <= t < end and t.second == 0 and price is not None:
-                    if not math.isfinite(price) or price <= 0:
-                        raise ValueError("Invalid minute price")
-                    bars[iso(t + timedelta(minutes=1))] = price
+            bars = parse_minute_bars(raw, symbol, start, end)
+            if archive is not None:
+                archive.write_bytes(raw)
             return bars, hashlib.sha256(raw).hexdigest()
         except (OSError, ValueError, TypeError, KeyError, IndexError, HTTPException):
             if host == "query2":
