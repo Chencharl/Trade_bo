@@ -7,26 +7,36 @@ const a: CashStudy = JSON.parse(readFileSync('public/research/spy-spells.json', 
 const usd = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
 
+test('every cash spell shows its dates, ending effect, avoided losses, missed gains and costs', async ({
+  page,
+}) => {
+  await page.goto(base + '#lab')
+  const detail = page.getByRole('region', { name: 'Selected cash spell' })
+  const picker = page.getByLabel('Choose an exit')
+  await expect(picker.locator('option')).toHaveCount(a.spells.model.length + a.spells.trend.length)
+  const figures = detail.locator('h3, .cash-caption strong, .cash-moves b')
+  for (const key of ['model', 'trend'] as const) {
+    for (const s of a.spells[key]) {
+      await picker.selectOption(key + s.exit)
+      await expect(figures).toHaveText([
+        s.exit + ' → ' + (s.reentry ?? a.end),
+        (s.endingEffect < 0 ? '−' : '+') + usd(Math.abs(s.endingEffect)),
+        (100 * s.avoided).toFixed(2) + '%',
+        (100 * s.missed).toFixed(2) + '%',
+        usd(s[key].commission + s[key].slippage),
+      ])
+    }
+  }
+})
+
 test('each exit leads from the equity chart to the same-window trend account', async ({ page }) => {
   await page.goto(base + '#lab')
   const chart = page.getByRole('region', { name: 'Portfolio chart' })
   const detail = page.getByRole('region', { name: 'Selected cash spell' })
   const picker = page.getByLabel('Choose an exit')
-  await expect(picker.locator('option')).toHaveCount(a.spells.model.length + a.spells.trend.length)
   await expect(chart.getByRole('button', { name: /^(Neural model|Trend filter) 20/ })).toHaveCount(
     65,
   )
-  for (const [key, list] of Object.entries(a.spells)) {
-    for (const s of list) {
-      await picker.selectOption(key + s.exit)
-      await expect(detail).toContainText(s.reentry!)
-      await expect(detail).toContainText(usd(Math.abs(s.endingEffect)))
-      await expect(detail).toContainText((100 * s.avoided).toFixed(2) + '%')
-      await expect(detail).toContainText((100 * s.missed).toFixed(2) + '%')
-      const w = s[key as 'model' | 'trend']
-      await expect(detail).toContainText(usd(w.commission + w.slippage))
-    }
-  }
   const period = page.getByLabel('Chart period')
   const april = chart.getByRole('button', { name: /^Neural model 2025-04-03/ })
   await april.click()
