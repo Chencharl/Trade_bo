@@ -3,6 +3,7 @@ import { ledger, time, vtiLedger, type SymbolName } from './forwardLedger'
 import { loadMonitor, rankMonitor, type Monitor, type Sale } from './openingMonitorData'
 import { pct, type Text } from './spyDaily'
 import { usePublicSnapshot } from './useForwardLedger'
+import SessionHealth from './SessionHealth'
 import ForwardWarnings, { useWarningSessions, warningStart } from './ForwardWarnings'
 import IntradayPanel from './IntradayPanel'
 import { intradayStart } from './intradayData'
@@ -315,6 +316,7 @@ export default function OpeningMonitor({
           </button>
         )}
       </p>
+      {showCoverage && <SessionHealth t={t} day={day} choose={choose} />}
       {day >= warningStart && /^\d{4}-\d{2}-\d{2}$/.test(day) ? (
         <ForwardWarnings
           key={day}

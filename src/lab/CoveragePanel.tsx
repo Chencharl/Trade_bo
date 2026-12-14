@@ -52,7 +52,7 @@ export default function MinuteCoverage({
     <div className="mc">
       <dl className="mc-metrics">
         <div>
-          <dt>{t('Live coverage', '实时覆盖率')}</dt>
+          <dt>{t('Warning coverage', '预警覆盖率')}</dt>
           <dd>{rate}</dd>
           <dd>
             <small>

@@ -20,14 +20,14 @@ NY = ZoneInfo("America/New_York")
 UTC = timezone.utc
 
 
-def gh(*args, payload=None):
+def gh(*args, payload=None, timeout=45):
     # Never pass tokens on the command line or relay gh's response bodies to logs.
     return subprocess.run(
         ["gh", *args],
         input=json.dumps(payload) if payload is not None else None,
         capture_output=True,
         check=True,
-        timeout=45,
+        timeout=timeout,
         text=True,
     ).stdout
 
@@ -35,12 +35,48 @@ def gh(*args, payload=None):
 LEDGERS = {"SPY": "ledger.json", "VTI": "vti.json"}
 
 
-def read_public(symbol="SPY"):
+def request_worker(workflow, now, *, api=gh, handoff=False, cooldown=0):
+    runs = json.loads(
+        api(
+            "run",
+            "list",
+            "--repo",
+            REPO,
+            "--branch",
+            "main",
+            "--workflow",
+            workflow,
+            "--limit",
+            "12",
+            "--json",
+            "status,createdAt",
+        )
+    )
+    active = [r for r in runs if r["status"] != "completed"]
+    if active and not (
+        handoff
+        and len(active) == 1
+        and active[0]["status"] == "in_progress"
+        and now - datetime.fromisoformat(active[0]["createdAt"])
+        >= 200 * timedelta(minutes=1)
+    ):
+        return
+    if cooldown and any(
+        now - datetime.fromisoformat(r["createdAt"]) < timedelta(minutes=cooldown)
+        for r in runs
+    ):
+        return
+    api("workflow", "run", workflow, "--repo", REPO, "--ref", "main")
+    print(f"Requested {workflow} at {now.isoformat()}.", flush=True)
+
+
+def read_public(symbol="SPY", *, timeout=45):
     data = gh(
         "api",
         f"repos/{REPO}/contents/{LEDGERS[symbol]}?ref=forward-data",
         "--jq",
         ".content",
+        timeout=timeout,
     )
     report = json.loads(base64.b64decode(data))
     if report["protocol"]["version"] != symbol.lower() + "-forward-1":

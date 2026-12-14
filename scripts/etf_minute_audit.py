@@ -23,43 +23,14 @@ from etf_intraday import model_at_open
 from etf_sampling import read_bars
 from etf_stress import encoded
 from spy_forward import iso
-from spy_forward_ops import LEDGERS, bot_issues, gh
+from spy_forward_ops import LEDGERS, bot_issues, gh, request_worker
 from spy_forward_publish import publish_snapshot
 
 VERSION = "etf-minute-coverage-1"
 
 
-def ensure_worker(workflow, now, *, handoff=False, cooldown=0):
-    runs = json.loads(
-        gh(
-            "run",
-            "list",
-            "--repo",
-            REPO,
-            "--branch",
-            "main",
-            "--workflow",
-            workflow,
-            "--limit",
-            "12",
-            "--json",
-            "status,createdAt",
-        )
-    )
-    active = [r for r in runs if r["status"] != "completed"]
-    if active and not (
-        handoff
-        and len(active) == 1
-        and active[0]["status"] == "in_progress"
-        and now - datetime.fromisoformat(active[0]["createdAt"]) >= 200 * MINUTE
-    ):
-        return
-    if cooldown and any(
-        now - datetime.fromisoformat(r["createdAt"]) < cooldown * MINUTE for r in runs
-    ):
-        return
-    gh("workflow", "run", workflow, "--repo", REPO, "--ref", "main")
-    summarize(f"Requested {workflow} at {iso(now)}.")
+def ensure_worker(workflow, now, **options):
+    request_worker(workflow, now, api=gh, **options)
 
 
 def schedule(cal, now, reports):
@@ -71,11 +42,11 @@ def schedule(cal, now, reports):
         ensure_worker(
             "etf-minute-forward.yml", now, handoff=now < end - 15 * MINUTE, cooldown=2
         )
-    if now >= start + 23 * MINUTE and any(
+    if now >= start + 20 * MINUTE and any(
         not any(e["date"] == day and e["phase"] == "open" for e in r["events"])
         for r in reports.values()
     ):
-        ensure_worker("spy-forward.yml", now, cooldown=10)
+        ensure_worker("spy-forward.yml", now, cooldown=4)
 
 
 def due_times(start, end, now, receipt):

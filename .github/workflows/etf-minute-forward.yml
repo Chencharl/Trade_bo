@@ -3,7 +3,8 @@ name: ETF minute forward warnings
 on:
   schedule:
     # UTC covers both EDT and EST. Only the XNYS gate can start the writer.
-    - cron: '18 13,14,16,17 * * 1-5'
+    - cron: '42 12,13 * * 1-5'
+    - cron: '12 13,14,16,17 * * 1-5'
   workflow_dispatch:
     inputs:
       register:
@@ -13,10 +14,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: etf-minute-forward-writer
-  cancel-in-progress: false
 
 jobs:
   session:
@@ -44,8 +41,13 @@ jobs:
     needs: session
     if: inputs.register || needs.session.outputs.active == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 235
+    # Prepare the next shift without ever overlapping two live writers.
+    concurrency:
+      group: etf-minute-forward-writer
+      cancel-in-progress: false
+    timeout-minutes: 270
     permissions:
+      actions: write
       contents: write
       issues: write
     steps:
@@ -72,7 +74,13 @@ jobs:
         if: ${{ !inputs.register }}
         env:
           GH_TOKEN: ${{ github.token }}
+          TRADEBO_HOSTED_DISPATCH: '1'
         run: python scripts/etf_minute_forward.py .forward-data
+      - name: Request the post-close review after the final arrival window
+        if: ${{ !cancelled() && !inputs.register }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/etf_session_health.py .forward-data --request-close
       - name: Verify the initial closing and opening register
         if: inputs.register
         env:

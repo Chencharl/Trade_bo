@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from spy_forward_ops import NY, REPO, desktop_notice, gh, save_state
+from spy_forward_ops import NY, REPO, desktop_notice, gh, save_state, request_worker
 
 UTC = timezone.utc
 STEP = timedelta(minutes=5)
@@ -188,7 +188,16 @@ def cloud_clock(
         return
     stop = min(closing + timedelta(minutes=10), started + budget)
     state = dict(day=day, session=session, sent={}, noticed=False)
+    # A five-minute window is already too late for the first price. Check
+    # the separate writer before the open and retry if the dispatch fails.
+    next_check = started
     while (now := clock()) < stop:
+        if next_check <= now < opening + timedelta(minutes=2):
+            next_check = now + timedelta(minutes=4)
+            try:
+                request_worker("etf-minute-forward.yml", now, cooldown=2)
+            except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:
+                print("Pre-open check will retry:", type(exc).__name__, flush=True)
         try:
             watch(now, state, load, submit, lambda _: None, first_wait=35)
         except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:

@@ -2,8 +2,7 @@ name: ETF session clock
 
 on:
   schedule:
-    - cron: '17 9,12 * * 1-5'
-      timezone: America/New_York
+    - cron: '11 13,14,16,17 * * 1-5'
   workflow_run:
     workflows: ['ETF forward ledgers']
     types: [completed]

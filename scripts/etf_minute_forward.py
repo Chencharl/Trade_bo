@@ -18,7 +18,7 @@ from etf_signal_alerts import eastern
 from etf_stress import encoded
 from etf_forward_checks import LOCK, START
 from spy_forward import PROTOCOLS, iso
-from spy_forward_ops import NY, REPO, bot_issues, gh, read_public
+from spy_forward_ops import NY, REPO, bot_issues, gh, read_public, request_worker
 from spy_forward_publish import publish_snapshot
 
 SYMBOLS = LOCK["symbols"]
@@ -110,9 +110,10 @@ def append_bar(fund, session, received, sample, score, digest):
 def live_bar(symbol, session, basis):
     chart, digest = fetch_chart(symbol)
     received = datetime.now(UTC)
-    if received >= session[1]:
+    if received >= session[1] + MINUTE:
         return None
-    quotes = prices(chart, symbol, session, received)
+    # The 15:59–16:00 price is observable only after the bell. It cannot warn.
+    quotes = prices(chart, symbol, (session[0], session[1] + MINUTE), received)
     minute = received.replace(second=0, microsecond=0)
     # Only accept the completed bar ending this minute, with reported trades.
     volumes = dict(
@@ -121,32 +122,73 @@ def live_bar(symbol, session, basis):
     volume = volumes.get(int((minute - MINUTE).timestamp()))
     for at, price, kind in reversed(quotes):
         if kind == "minute" and at == minute and volume and volume > 0:
-            score = float(basis[1](np.array([price]))[0])
+            score = (
+                float(basis[1](np.array([price]))[0])
+                if basis and at < session[1]
+                else None
+            )
             return received, (at, price), score, digest
     return None
 
 
 def capture(symbol, day, fund, session, basis):
-    if basis is None:
-        basis = model_at_open(read_public(symbol), symbol, day)
-        if basis is None:
-            return None
-        now = datetime.now(UTC)
-        if basis[2] > now or LOCK["modelHash"] != PROTOCOLS[symbol]["modelHash"]:
-            raise ValueError("Wrong opening receipt")
-        if fund["receipt"] and iso(basis[2]) != fund["receipt"]:
-            raise ValueError("Opening receipt changed")
-        fund["receipt"] = iso(basis[2])
-        if not fund["seen"]:
-            fund["seen"] = now.isoformat(timespec="microseconds")
+    now = datetime.now(UTC)
+    # The price clock must run even if the opening ledger is late or unreachable.
+    if basis is None and session[0] + 20 * MINUTE <= now < session[1]:
+        try:
+            candidate = model_at_open(read_public(symbol, timeout=6), symbol, day)
+            if candidate is not None:
+                seen = datetime.now(UTC)
+                if (
+                    candidate[2] > seen
+                    or LOCK["modelHash"] != PROTOCOLS[symbol]["modelHash"]
+                ):
+                    raise ValueError("Wrong opening receipt")
+                if fund["receipt"] and iso(candidate[2]) != fund["receipt"]:
+                    raise ValueError("Opening receipt changed")
+                basis = candidate
+                fund["receipt"] = iso(basis[2])
+                if not fund["seen"]:
+                    fund["seen"] = seen.isoformat(timespec="microseconds")
+        except Exception as error:
+            print(symbol, "opening unavailable:", type(error).__name__, flush=True)
     minute = datetime.now(UTC).replace(second=0, microsecond=0)
+    only = fund.get("priceOnly", [])
     if (
-        not fund["bars"] or fund["bars"][-1]["at"] < iso(minute)
-    ) and minute >= datetime.fromisoformat(fund["seen"]):
-        sample = live_bar(symbol, session, basis)
-        if sample:
+        minute <= session[0]
+        or minute > session[1]
+        or any(rows and rows[-1]["at"] >= iso(minute) for rows in (only, fund["bars"]))
+    ):
+        return basis
+    sample = live_bar(symbol, session, basis)
+    if sample:
+        received, (at, price), score, digest = sample
+        if (
+            score is not None
+            and fund["seen"]
+            and at >= datetime.fromisoformat(fund["seen"])
+        ):
             append_bar(fund, session, *sample)
+        elif (
+            session[0] < at <= session[1]
+            and at <= received < at + MINUTE
+            and at.second == at.microsecond == 0
+            and math.isfinite(price)
+            and price > 0
+            and re.fullmatch("[0-9a-f]{64}", digest)
+        ):
+            fund.setdefault("priceOnly", []).append(
+                dict(at=iso(at), price=price, observedAt=iso(received), digest=digest)
+            )
     return basis
+
+
+def request_open(now):
+    # Keep the dispatch out of the two market-data threads.
+    try:
+        request_worker("spy-forward.yml", now, cooldown=4)
+    except Exception as error:
+        print("Opening dispatch will retry:", type(error).__name__, flush=True)
 
 
 def advance(book, now):
@@ -266,7 +308,7 @@ def trading_window(cal, now):
     return (
         day >= START
         and cal.is_session(day)
-        and cal.session_open(day) - 20 * MINUTE <= now < cal.session_close(day)
+        and cal.session_open(day) - 60 * MINUTE <= now < cal.session_close(day)
     )
 
 
@@ -286,14 +328,17 @@ def check_progress(book, now, started, *, final=False):
             summarize(
                 f"{symbol} · {book['day']} · {len(bars)} timely closes · last ET {eastern(bars[-1]['at']) if bars else 'unavailable'}"
             )
-        # Give the opening job its 20-minute source delay and ten minutes to publish.
         if not fund["seen"]:
-            if (
-                final
-                or now >= max(start + 30 * MINUTE, started + 3 * MINUTE)
-                or now >= end
-            ):
-                failures.append(symbol + " opening receipt unavailable")
+            # Keep pricing when the opening receipt is late. Fail a stalled
+            # price feed even during the scheduled 20-minute receipt delay.
+            raw = fund.get("priceOnly", [])
+            last = datetime.fromisoformat(raw[-1]["at"]) if raw else start
+            if final or now - max(started, start, last) >= 4 * MINUTE:
+                failures.append(
+                    symbol + " opening receipt unavailable"
+                    if final or now >= start + 30 * MINUTE
+                    else symbol + " no fresh minute prices"
+                )
             continue
         last = datetime.fromisoformat(bars[-1]["at"]) if bars else start
         since = max(started, datetime.fromisoformat(fund["seen"]), last)
@@ -333,17 +378,29 @@ def run(directory, register=False):
     start, end = (datetime.fromisoformat(book[k]) for k in ("openAt", "closeAt"))
     save(directory, book)
     index_sessions(directory)
-    if register or day != today or now < start - 20 * MINUTE:
+    if register or day != today or now < start - 60 * MINUTE or now >= end + MINUTE:
         summarize(
             f"Registered {day}. Live collection did not run at {eastern(iso(now))}."
         )
         return
     started = now
     bases = dict.fromkeys(SYMBOLS)
-    stop = min(end, now + 215 * MINUTE)
-    with ThreadPoolExecutor(max_workers=len(SYMBOLS)) as pool:
+    stop = min(end + MINUTE, now + 245 * MINUTE)
+    if stop < end:
+        stop = stop.replace(second=20, microsecond=0)
+    next_open_attempt = start + 20 * MINUTE
+    dispatch = None
+    with ThreadPoolExecutor(max_workers=len(SYMBOLS) + 1) as pool:
         while (now := datetime.now(UTC)) < stop:
             if now >= start:
+                if (
+                    os.environ.get("TRADEBO_HOSTED_DISPATCH") == "1"
+                    and next_open_attempt <= now < end
+                    and any(not f["receipt"] for f in book["funds"].values())
+                    and (dispatch is None or dispatch.done())
+                ):
+                    dispatch = pool.submit(request_open, now)
+                    next_open_attempt = now + 4 * MINUTE
                 jobs = {
                     s: pool.submit(
                         capture, s, day, book["funds"][s], (start, end), bases[s]
@@ -369,6 +426,10 @@ def run(directory, register=False):
             wake = now.replace(microsecond=0, second=0) + timedelta(
                 seconds=next((s for s in (8, 24, 41, 53) if s > now.second), 68)
             )
+            if now < next_open_attempt and any(
+                not f["receipt"] for f in book["funds"].values()
+            ):
+                wake = min(wake, next_open_attempt)
             time.sleep(max(0, (min(wake, stop) - now).total_seconds()))
     advance(book, datetime.now(UTC))
     save(directory, book)

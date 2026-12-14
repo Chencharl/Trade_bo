@@ -2,6 +2,8 @@ name: ETF forward ledgers
 
 on:
   schedule:
+    # Fallback in UTC for 09:51 Eastern. The ledger enforces the 20-minute delay.
+    - cron: '51 13,14 * * 1-5'
     - cron: '53 9 * * 1-5'
       timezone: America/New_York
     - cron: '27,47 10,13,16-22 * * 1-5'

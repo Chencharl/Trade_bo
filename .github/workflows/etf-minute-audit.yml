@@ -9,6 +9,7 @@ on:
   schedule:
     # Independent UTC fallback. XNYS controls the open, close, holidays and early closes.
     - cron: '14,44 13-21 * * 1-5'
+    - cron: '6,26 17,18,20,21 * * 1-5'
   workflow_dispatch:
 
 permissions:
@@ -42,7 +43,12 @@ jobs:
           ref: forward-data
           path: .forward-data
           persist-credentials: false
+      - name: Measure 09:30 coverage and review completed sessions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/etf_session_health.py .forward-data --publish
       - name: Check writer, retry gaps and report live coverage
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/etf_minute_audit.py .forward-data --publish

@@ -6,7 +6,7 @@ When a strategy sells to avoid a loss, does it buy back in time for the recovery
 
 **[Track SPY and VTI during the trading day](https://chencharl.github.io/Trade_bo/#lab-open)** · **[Latest paper-trading update](https://chencharl.github.io/Trade_bo/#lab-etf-reviews)** · [Stress-test the next open](https://chencharl.github.io/Trade_bo/#lab-stress) · [Compare the two funds](https://chencharl.github.io/Trade_bo/#lab-etfs) · [SPY opening receipts](https://chencharl.github.io/Trade_bo/#lab-forward) · [Explore the historical test](https://chencharl.github.io/Trade_bo/#lab-spy-daily)
 
-Check [live coverage and delay](https://chencharl.github.io/Trade_bo/#lab-open) before reading a warning. SPY and VTI each show which minutes arrived on time, which were recovered later and which remain missing. Only timely observations count toward the first alert and the five-minute confirmation. The official close determines the next paper order. [How to read the receipts](docs/STRATEGY_FORWARD_MINUTE_ALERTS.md) · [Why five minutes?](docs/STRATEGY_MINUTE_WAITS.md)
+**Phase 1 · Can we trust the data?** [Follow the five-session check](https://chencharl.github.io/Trade_bo/#lab-open) for SPY and VTI. Each day starts at 09:30 ET. See how many of 390 minutes arrived on time, how long they took and where the feed went quiet. The model waits for a verified opening receipt before scoring. Recovered prices stay separate. [How the check works](docs/STRATEGY_FORWARD_MINUTE_ALERTS.md)
 
 In the stress test, choose a past sell-off or enter your own opening gap and intraday move. The two charts show when each model would sell and what that delay would cost on your position. [December 4 starting positions and results](docs/STRATEGY_ETF_STRESS.md)
 
