@@ -27,6 +27,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Independent of both quote jobs. A successful five-minute poll cannot mask
+  # an unavailable minute writer, and a failed quote job cannot skip the audit.
+  minute-coverage:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      actions: write
+      issues: write
+    uses: ./.github/workflows/etf-minute-audit.yml
   sample:
     if: github.ref == 'refs/heads/main'
     strategy:

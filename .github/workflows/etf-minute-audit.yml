@@ -1,8 +1,9 @@
 name: ETF minute coverage audit
 
 on:
+  workflow_call:
   workflow_run:
-    workflows: ['ETF intraday monitor', 'ETF forward ledgers', 'ETF minute forward warnings']
+    workflows: ['ETF forward ledgers', 'ETF minute forward warnings']
     types: [completed]
     branches: [main]
   schedule:
