@@ -14,10 +14,10 @@ ISSUER_URL = "https://www.ssga.com/library-content/products/fund-data/etfs/us/sp
 FIRST, LAST = "1993-01-29", "2026-10-30"
 
 
-def get(path, url):
+def get(path, url, *, timeout=45):
     if path:
         return Path(path).read_bytes()
-    with urlopen(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=45) as r:
+    with urlopen(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=timeout) as r:
         return r.read()
 
 

@@ -73,6 +73,33 @@ test('read both forward rules and their delivery, gaps and verified paper fill',
   await page.route('**/minute-forward-checks.json*', (r) =>
     r.fulfill({ json: { version: protocol.version, funds: { SPY: { [day]: closing }, VTI: {} } } }),
   )
+  await page.route('**/minute-coverage/' + day + '.json*', (r) =>
+    r.fulfill({
+      json: {
+        day,
+        version: 'etf-minute-coverage-1',
+        modelHash: protocol.modelHash,
+        openAt: book.openAt,
+        closeAt: book.closeAt,
+        funds: {
+          SPY: {
+            receipt: stamp(-15),
+            expected: 24,
+            timely: 8,
+            recovered: {
+              [stamp(8)]: {
+                price: 98,
+                score: 0.41,
+                digest: 'a'.repeat(64),
+                receivedAt: stamp(9, 1),
+              },
+            },
+          },
+          VTI: { receipt: null, expected: 0, timely: 0, recovered: {} },
+        },
+      },
+    }),
+  )
   await page.goto('/#lab-open')
   const section = page.getByRole('region', { name: 'Forward minute warnings' })
   const spy = section.getByRole('article', { name: 'SPY forward warnings' })
@@ -83,14 +110,74 @@ test('read both forward rules and their delivery, gaps and verified paper fill',
   await expect(row).toContainText('-1.000%')
   await expect(row).toContainText('10:06:00')
   await expect(row.getByRole('link')).toHaveText('Sent 10:05:17')
-  await expect(spy).toContainText('Missed minutes 1')
+  await expect(spy).toContainText('Missed minutes 16')
+  await expect(spy).toContainText('9 / 25 due')
+  await expect(spy).toContainText('36.0%')
+  await expect(spy.locator('.mc-metrics dt + dd')).toHaveText(['36.0%', '8 s', '1'])
+  await spy.locator('summary').focus()
+  await page.keyboard.press('Enter')
+  const detail = spy.getByRole('region', { name: 'SPY minute log' })
+  await expect(detail.getByRole('row').filter({ hasText: '10:08' })).toContainText(
+    '$98.00 · 41.00%',
+  )
+  await spy.locator('summary').click()
   await expect(spy).toContainText('Unknown after gap')
   await expect(spy).toContainText('Sold 2.0000 × $99.9800')
   await expect(section.getByRole('article', { name: 'VTI forward warnings' })).toContainText(
-    'Timer awaits the opening receipt',
+    'Opening receipt overdue',
   )
   await page.getByRole('button', { name: '中文' }).click()
   await page.setViewportSize({ width: 320, height: 800 })
   await expect(page.getByText('缺采后未知', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('an empty finished ledger stays at zero even with recovered low scores', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-10T22:00:00Z'))
+  const empty = { receipt: null, seen: null, bars: [], episodes: [] }
+  const replay = {
+    receipt: stamp(-4, 35),
+    expected: 363,
+    timely: 0,
+    recovered: Object.fromEntries(
+      Array.from({ length: 6 }, (_, i) => [
+        stamp(i),
+        { price: 90, score: 0.4, receivedAt: stamp(366), digest: 'b'.repeat(64) },
+      ]),
+    ),
+  }
+  await page.route('**/open-*.json*', (r) => r.fulfill({ status: 503, body: '' }))
+  await page.route('**/minute-forward/' + day + '.json*', (r) =>
+    r.fulfill({
+      json: {
+        ...book,
+        finished: true,
+        through: stamp(359),
+        funds: { SPY: empty, VTI: empty },
+        notices: {},
+      },
+    }),
+  )
+  await page.route('**/minute-coverage/' + day + '.json*', (r) =>
+    r.fulfill({
+      json: {
+        day,
+        version: 'etf-minute-coverage-1',
+        modelHash: protocol.modelHash,
+        openAt: book.openAt,
+        closeAt: book.closeAt,
+        funds: { SPY: replay, VTI: replay },
+      },
+    }),
+  )
+  await page.goto('/?session=' + day + '#lab-open')
+  for (const s of ['SPY', 'VTI']) {
+    const card = page.getByRole('article', { name: s + ' forward warnings' })
+    await expect(card.locator('.mc-metrics dt + dd')).toHaveText(['0.0%', '—', '6'])
+    await expect(card).toContainText('0 / 363 due')
+    await expect(card).toContainText('Blank 357')
+    await expect(card).toContainText('Warning activity is unknown')
+    await expect(card).toContainText('— immediate')
+    await expect(card).not.toContainText('No breach')
+  }
 })

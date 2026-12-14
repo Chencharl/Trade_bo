@@ -303,8 +303,8 @@ export default function OpeningMonitor({
       </div>
       <p className="observed-note">
         {t(
-          'Intraday collection is scheduled every 5 minutes. Official open and close receipts follow a 20-minute data delay.',
-          '盘中计划每 5 分钟采集。正式开盘与收盘回执至少延迟 20 分钟。',
+          'Minute warnings and five-minute snapshots run separately. Official receipts follow a 20-minute data delay.',
+          '分钟预警和五分钟快照分别采集。正式开盘与收盘回执至少延迟 20 分钟。',
         )}{' '}
         {!showCoverage && (
           <a href="#lab-open">{t('Five-minute collection log', '查看五分钟采集对照')} ↗</a>
@@ -316,7 +316,12 @@ export default function OpeningMonitor({
         )}
       </p>
       {day >= warningStart && /^\d{4}-\d{2}-\d{2}$/.test(day) ? (
-        <ForwardWarnings key={day} day={day} t={t} />
+        <ForwardWarnings
+          key={day}
+          day={day}
+          t={t}
+          sessions={{ SPY: spy.data?.days[day], VTI: vti.data?.days[day] }}
+        />
       ) : (
         <p>
           <a href={'?session=' + warningStart + '#lab-open'}>

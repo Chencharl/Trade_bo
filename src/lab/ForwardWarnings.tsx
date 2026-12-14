@@ -1,4 +1,7 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import MinuteCoverage from './CoveragePanel'
+import { validAudit, rankAudit, type Audit } from './minuteCoverage'
+import type { OpenDay } from './openingMonitorData'
 import protocol from '../../research/etf-minute-forward.json'
 import { loadFundSnapshot, time, type SymbolName } from './forwardLedger'
 import { usePublicSnapshot } from './useForwardLedger'
@@ -76,6 +79,7 @@ function validBook(b: Book, day: string) {
       b.modelHash === protocol.modelHash &&
       b.day === day &&
       b.openAt.slice(0, 10) === day &&
+      b.closeAt.slice(0, 10) === day &&
       dateOk(b.closeAt) &&
       Date.parse(b.closeAt) > Date.parse(b.openAt) &&
       (b.through === null || dateOk(b.through)) &&
@@ -241,24 +245,21 @@ function Card({
   check,
   t,
   error,
+  audit,
+  official,
+  now,
 }: {
   b: Book
   s: SymbolName
   check?: Decision
   t: Text
   error: boolean
+  audit?: Audit
+  official?: string
+  now: number
 }) {
   const f = b.funds[s],
     latest = f.bars.at(-1)
-  const through = Date.parse(b.through ?? '')
-  const first = f.seen
-    ? Math.max(Math.ceil(Date.parse(f.seen) / 60000) * 60000, Date.parse(b.openAt) + 60000)
-    : NaN
-  const missing =
-    Number.isFinite(first) && Number.isFinite(through)
-      ? Math.max(0, Math.floor((through - first) / 60000) + 1) -
-        f.bars.filter((v) => Date.parse(v.at) <= through).length
-      : null
   const notice = (e: Episode, rule: string) => {
     const n = b.notices[s + '|' + rule + '|' + e.first.at]
     return n ? (
@@ -279,29 +280,12 @@ function Card({
             : t('No scored minutes', '暂无已评分分钟')}
         </span>
       </header>
+      <MinuteCoverage session={b} s={s} f={f} audit={audit} official={official} now={now} t={t} />
       <p className="fw-count">
         <b>{latest ? f.episodes.length : '—'}</b> {t('immediate', '次立即提醒条件成立')}{' '}
         <span> / </span>
         <b>{latest ? f.episodes.filter((e) => e.five).length : '—'}</b>{' '}
         {t('confirmed at 5 min', '次满 5 分钟确认')}
-      </p>
-      <p className="fw-coverage">
-        {f.seen
-          ? t('Opening receipt', '开盘回执') +
-            ' ' +
-            sec(f.receipt!) +
-            ' · ' +
-            t('Collector saw it', '采集器取得') +
-            ' ' +
-            sec(f.seen)
-          : t('Timer awaits the opening receipt.', '等待开盘回执，尚未开始计时。')}{' '}
-        {t('Timely closes', '及时分钟数')} {f.bars.length}
-        {missing !== null && (
-          <>
-            {' '}
-            · {t('Missed minutes', '漏采分钟数')} {missing}
-          </>
-        )}
       </p>
       {f.episodes.length > 0 ? (
         <table>
@@ -362,14 +346,35 @@ function Card({
         <p className="fw-empty">
           {latest
             ? t('No breach in the observed minute closes.', '已采到的分钟收盘分数均未跌破。')
-            : t('No eligible observation yet.', '尚无符合条件的分钟行情。')}
+            : t('No live observations to evaluate.', '暂无实时记录可供评估。')}
         </p>
       )}
       <Outcome c={check} t={t} unavailable={error} />
     </article>
   )
 }
-export default function ForwardWarnings({ day, t }: { day: string; t: Text }) {
+export default function ForwardWarnings({
+  day,
+  t,
+  sessions,
+}: {
+  day: string
+  t: Text
+  sessions: Record<SymbolName, OpenDay | undefined>
+}) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const loadAudit = useCallback(
+    (signal: AbortSignal) =>
+      loadFundSnapshot<Audit>('minute-coverage/' + day + '.json', signal, (v) =>
+        validAudit(v, day),
+      ),
+    [day],
+  )
+  const audit = usePublicSnapshot(loadAudit, rankAudit, undefined, 60000)
   const read = useCallback(
     (signal: AbortSignal) =>
       loadFundSnapshot<Book>('minute-forward/' + day + '.json', signal, (b) => validBook(b, day)),
@@ -377,6 +382,26 @@ export default function ForwardWarnings({ day, t }: { day: string; t: Text }) {
   )
   const book = usePublicSnapshot(read, rankBook, undefined, 30000)
   const checks = usePublicSnapshot(readChecks, rankChecks, undefined, 60000)
+  // A network failure is not evidence of zero live closes. Only fall back to
+  // an independent audit that actually records no timely observations.
+  const session =
+    audit.data && symbols.every((s) => audit.data!.funds[s].timely === 0) ? audit.data : null
+  const empty = { receipt: null, seen: null, bars: [], episodes: [] }
+  const view =
+    book.data ??
+    (session && book.error
+      ? {
+          day,
+          openAt: session.openAt,
+          closeAt: session.closeAt,
+          through: null,
+          finished: now >= Date.parse(session.closeAt),
+          version: protocol.version,
+          modelHash: protocol.modelHash,
+          notices: {},
+          funds: { SPY: empty, VTI: empty },
+        }
+      : null)
   return (
     <section className="fw-study" aria-label={t('Forward minute warnings', '分钟前向预警')}>
       <h2>{t('Immediate vs 5-minute warnings', '立即提醒与 5 分钟确认')}</h2>
@@ -387,13 +412,22 @@ export default function ForwardWarnings({ day, t }: { day: string; t: Text }) {
           '连续六个低于 50% 的分钟收盘点才满五分钟。缺一分钟，重新计时。',
         )}
       </p>
-      {book.data ? (
+      {view ? (
         <>
+          <p className="fw-note">
+            {t(
+              'Coverage starts at the official opening receipt. Delay runs from minute close to collection. Replays never count toward live alerts.',
+              '覆盖率从正式开盘回执起算。延迟指分钟收盘到采集的时间。补采仅供回放，不计入实时覆盖率或预警。',
+            )}
+          </p>
           <div className="fw-pair">
             {symbols.map((s) => (
               <Card
                 key={s}
-                b={book.data!}
+                b={view}
+                audit={audit.data ?? undefined}
+                official={sessions[s]?.opening?.recordedAt}
+                now={now}
                 s={s}
                 check={checks.data?.funds[s][day]}
                 error={checks.error}
@@ -402,14 +436,11 @@ export default function ForwardWarnings({ day, t }: { day: string; t: Text }) {
             ))}
           </div>
           <small>
-            {book.data.finished
+            {view.finished
               ? t('Session ended', '本次交易已收盘')
               : t('Forward collection', '前向采集')}
-            {book.data.through
-              ? ' · ' +
-                t('Coverage checked through', '采样覆盖已核至') +
-                ' ' +
-                sec(book.data.through)
+            {view.through
+              ? ' · ' + t('Coverage checked through', '采样覆盖已核至') + ' ' + sec(view.through)
               : ''}
           </small>
         </>
@@ -421,6 +452,9 @@ export default function ForwardWarnings({ day, t }: { day: string; t: Text }) {
           {t('Session record unavailable.', '交易日记录暂不可用。')}{' '}
           <button onClick={book.retry}>{t('Retry', '重试')}</button>
         </p>
+      )}
+      {audit.error && (
+        <button onClick={audit.retry}>{t('Reload replay receipts', '重载补采回执')}</button>
       )}
       {checks.error && (
         <button onClick={checks.retry}>

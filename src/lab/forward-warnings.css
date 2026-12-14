@@ -92,3 +92,132 @@
     padding: 0.7rem;
   }
 }
+.fw-study .fw-note {
+  color: #47627d;
+  font-size: 0.87rem;
+}
+.mc {
+  font-variant-numeric: tabular-nums;
+  border-block: 1px solid #dce4ef;
+  margin: 0.7rem 0;
+  padding: 0.85rem 0;
+}
+.mc .mc-metrics {
+  display: grid;
+  grid-template-columns: 1.05fr 1.1fr 1fr;
+  gap: 0.45rem;
+  margin: 0;
+}
+.mc .mc-metrics div {
+  display: block;
+  border: 0;
+  padding: 0;
+}
+.mc .mc-metrics dd {
+  text-align: left;
+}
+.mc-metrics dt,
+.mc-key,
+.mc summary,
+.mc-axis {
+  font-size: 0.8rem;
+  color: #415a76;
+}
+.mc-metrics dd {
+  font-size: clamp(1.12rem, 2vw, 1.56rem);
+  line-height: 1.25;
+  margin: 0.15rem 0 0;
+  color: #203b61;
+  font-weight: 650;
+}
+.mc-strip,
+.mc-axis,
+.mc-key,
+.mc-key span {
+  display: flex;
+  align-items: center;
+}
+.mc-strip {
+  margin: 1rem 0 0.3rem;
+  background: #eef2f7;
+  height: 0.85rem;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.mc-strip i {
+  flex: 1;
+  height: 100%;
+}
+.mc-axis {
+  justify-content: space-between;
+  font-size: 0.73rem;
+}
+.mc-key {
+  flex-wrap: wrap;
+  gap: 0.45rem 0.8rem;
+  margin: 0.58rem 0;
+}
+.mc-key span {
+  gap: 0.3rem;
+}
+.mc-key i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 1px;
+}
+.mc i.live {
+  background: #265eb7;
+}
+.mc i.replay {
+  background: #e1a13c;
+}
+.mc i.gap {
+  background: #b94238;
+}
+.mc i.before {
+  background: #b2c0d1;
+}
+.mc .mc-alert {
+  background: #fff0ec;
+  color: #913912;
+  border-left: 3px solid #b95025;
+  font-size: 0.86rem;
+  padding: 0.48rem 0.6rem;
+  margin: 0.7rem 0;
+}
+.mc summary {
+  cursor: pointer;
+  color: #24568a;
+  font-weight: 600;
+}
+.mc .fw-coverage {
+  line-height: 1.55;
+  margin: 0.6rem 0;
+}
+.mc-log {
+  max-height: 17rem;
+  overflow: auto;
+  margin: 0.55rem 0 0;
+}
+.mc-log th {
+  position: sticky;
+  top: 0;
+}
+.mc-log th:first-child {
+  width: 16%;
+}
+.mc-log th:nth-child(2) {
+  width: 23%;
+}
+.mc-log td:last-child {
+  color: #855208;
+}
+.mc-log :is(small, td, th) {
+  font-size: 0.76rem;
+}
+
+.mc .mc-metrics dd + dd {
+  font-size: 0.8rem;
+  font-weight: 400;
+  margin-top: 0.1rem;
+}

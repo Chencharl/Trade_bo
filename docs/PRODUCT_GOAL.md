@@ -2,7 +2,7 @@
 
 **Version 1 · agreed direction: strategy research platform · October 22, 2026**
 
-TradeBo makes investment methods testable against simple baselines on consistent data, with reproducible results and explicit costs, risks, and evidence limits.
+**TradeBo helps individual investors understand market risk, evaluate trading strategies, and measure whether reducing exposure is worth the cost.**
 
 A successful evaluator can report underperformance or an inconclusive result. Passing software tests establishes tested behavior, not an investment edge. Strategy count, attractive charts, and a universal Sharpe threshold are not product success criteria.
 
@@ -39,6 +39,10 @@ The [Federal Reserve's framework](https://www.federalreserve.gov/publications/20
 Comparable dates, capital, costs, and continuous holdings; independent accounting and future-perturbation checks; explicit invalid-input failures; versioned, reproducible reports; and agreement between interface and exports remain required. Applicable project checks must pass. A negative investment result does not fail the evaluator, and a passing implementation does not prove risk reduction. Proposed families in the [method roadmap](STRATEGY_RESEARCH.md#method-roadmap) remain subordinate to these priorities.
 
 ## Decision record
+
+**December 14, 2026.** The agreed investor-facing goal above keeps the strategy research platform and its priority order. First establish when the data were available. Report timely coverage, delay, recovered prices and unresolved gaps separately for each fund. A day with no observations cannot count as a day without warnings. [Minute evidence and operational checks](STRATEGY_FORWARD_MINUTE_ALERTS.md)
+
+A later personal decision tool could show what holding or reducing a position would mean for a user's risk, trading costs and missed upside. Before using alerts for that purpose, show sustained collection quality and forward results against each ETF's own holding benchmark. The current study simulates trades and leaves investment decisions with the user.
 
 **October 22, 2026 — user clarification:** The primary research use case is to identify rising market risk early and assess whether exposure rules reduce severe losses, while measuring false alarms, missed declines, and foregone gains. This sharpens priority 1 without changing the strategy research platform identity or priority order. Acceptance now requires evaluating warning quality separately from portfolio loss reduction.
 

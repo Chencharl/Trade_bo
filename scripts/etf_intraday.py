@@ -56,7 +56,7 @@ def fetch_chart(symbol):
     for host in ("query1", "query2"):
         try:
             url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=1m&includePrePost=false"
-            raw = get(None, url)
+            raw = get(None, url, timeout=6)
             return (
                 json.loads(raw)["chart"]["result"][0],
                 hashlib.sha256(raw).hexdigest(),

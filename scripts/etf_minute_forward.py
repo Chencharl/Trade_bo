@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -248,10 +249,8 @@ def index_sessions(directory):
         path.write_bytes(data)
 
 
-def run(directory, register=False):
-    now = datetime.now(UTC)
-    today = now.astimezone(NY).date().isoformat()
-    cal = get_calendar(
+def calendar(now):
+    return get_calendar(
         "XNYS",
         start=(
             min(now.date(), datetime.fromisoformat(START).date()) - timedelta(days=8)
@@ -260,6 +259,58 @@ def run(directory, register=False):
             max(now.date(), datetime.fromisoformat(START).date()) + timedelta(days=12)
         ).isoformat(),
     )
+
+
+def trading_window(cal, now):
+    day = now.astimezone(NY).date().isoformat()
+    return (
+        day >= START
+        and cal.is_session(day)
+        and cal.session_open(day) - 20 * MINUTE <= now < cal.session_close(day)
+    )
+
+
+def summarize(message):
+    print(message, flush=True)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            print(message, file=f)
+
+
+def check_progress(book, now, started, *, final=False):
+    start, end = (datetime.fromisoformat(book[k]) for k in ("openAt", "closeAt"))
+    failures = []
+    for symbol, fund in book["funds"].items():
+        bars = fund["bars"]
+        if final:
+            summarize(
+                f"{symbol} · {book['day']} · {len(bars)} timely closes · last ET {eastern(bars[-1]['at']) if bars else 'unavailable'}"
+            )
+        # Give the opening job its 20-minute source delay and ten minutes to publish.
+        if not fund["seen"]:
+            if (
+                final
+                or now >= max(start + 30 * MINUTE, started + 3 * MINUTE)
+                or now >= end
+            ):
+                failures.append(symbol + " opening receipt unavailable")
+            continue
+        last = datetime.fromisoformat(bars[-1]["at"]) if bars else start
+        since = max(started, datetime.fromisoformat(fund["seen"]), last)
+        if now - since >= 4 * MINUTE or (
+            final and (not bars or now - last >= 4 * MINUTE)
+        ):
+            failures.append(symbol + " no fresh minute closes")
+    # A failure in one feed must not stop the other. The independent audit
+    # raises a per-fund alert while this worker continues to retry.
+    if failures and (final or len(failures) == len(book["funds"])):
+        raise RuntimeError(", ".join(failures))
+
+
+def run(directory, register=False):
+    now = datetime.now(UTC)
+    today = now.astimezone(NY).date().isoformat()
+    cal = calendar(now)
     # Recover interrupted sessions and unsent notices, without inventing past observations.
     for date in cal.sessions_in_range(START, max(START, today)):
         day = str(date.date())
@@ -283,7 +334,11 @@ def run(directory, register=False):
     save(directory, book)
     index_sessions(directory)
     if register or day != today or now < start - 20 * MINUTE:
+        summarize(
+            f"Registered {day}. Live collection did not run at {eastern(iso(now))}."
+        )
         return
+    started = now
     bases = dict.fromkeys(SYMBOLS)
     stop = min(end, now + 215 * MINUTE)
     with ThreadPoolExecutor(max_workers=len(SYMBOLS)) as pool:
@@ -308,20 +363,34 @@ def run(directory, register=False):
                     deliver(directory, book)
                 except Exception as error:
                     print("Warning delivery pending:", type(error).__name__, flush=True)
+                check_progress(book, datetime.now(UTC), started)
             now = datetime.now(UTC)
             # Poll on the clock; retry during the same minute if the bar was delayed.
             wake = now.replace(microsecond=0, second=0) + timedelta(
-                seconds=next((s for s in (8, 29, 49) if s > now.second), 68)
+                seconds=next((s for s in (8, 24, 41, 53) if s > now.second), 68)
             )
             time.sleep(max(0, (min(wake, stop) - now).total_seconds()))
     advance(book, datetime.now(UTC))
     save(directory, book)
     deliver(directory, book)
+    check_progress(book, datetime.now(UTC), started, final=True)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
     p.add_argument("--register", action="store_true")
+    p.add_argument("--gate", action="store_true")
     a = p.parse_args()
-    run(a.directory, a.register)
+    if a.gate:
+        now = datetime.now(UTC)
+        active = trading_window(calendar(now), now)
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            print("active=" + str(active).lower(), file=f)
+        if not active:
+            summarize(
+                f"Outside the exchange collection window at {eastern(iso(now))}. Collection skipped."
+            )
+            print("::notice::Calendar check only. No minute collection was attempted.")
+    else:
+        run(a.directory, a.register)
