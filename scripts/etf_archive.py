@@ -8,6 +8,7 @@ from pathlib import Path
 
 from etf_minute_forward import UTC, NY, MINUTE, calendar
 from etf_service import remote
+from etf_sip import collect
 from etf_store import Journal
 from etf_session_health import PLAN
 from etf_revisions import VERSION, complete
@@ -64,5 +65,12 @@ if __name__ == "__main__":
         journal = Journal(args.root / "quotes.sqlite")
         try:
             archive(journal, now)
+            try:
+                collect(args.root, journal, now)
+            except Exception:
+                # A vendor outage must not interrupt the primary or expose API errors.
+                raise SystemExit(
+                    "Private SIP check failed. Original receipts are unchanged. Retrying next archive cycle."
+                ) from None
         finally:
             journal.close()

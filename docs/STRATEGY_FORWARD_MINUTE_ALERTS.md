@@ -15,9 +15,32 @@ The [comparison](../scripts/etf_revisions.py) uses its own contract, `etf-revisi
 - Count a change using unrounded prices. Reproduce original scores with the fund's frozen model state and opening receipt within 1e-12. Score only minutes that had a live score. The maximum difference is 100 times the largest absolute paired score difference. A flip means exactly one score is below 0.5. Equality ends a warning. Compare both warning schedules on identical matched minutes and reset both timers across gaps. A revised price never triggers a notification, changes a trade or fills a live gap.
 - Before the opening receipt and at 16:00 a price can still be compared. Those rows have no score. The official daily decision continues to use its separate close receipt. A revised intraday warning is a counterfactual, not a broker instruction.
 
+## Private SIP check
+
+Would a different minute price change the model’s decision? The same two funds, five dates and model remain fixed. The first column is the accepted live Yahoo Finance observation. The second is Yahoo’s later reading. The optional third is an unadjusted, delayed one-minute close from Alpaca’s consolidated US equity feed (SIP). The two vendors can share underlying trades. Neither observation establishes a uniquely correct price.
+
+![Generated test case where one source delays confirmation by a minute](etf-sip.png)
+
+In this generated example, SPY’s first two scores are below 50% at 09:51 ET. The third is above. All three paths eventually confirm once. The third confirms at 09:57, one minute later. Each fund opens on a changed confirmation or decision when available. Use the minute picker to inspect another close.
+
+### Use the private view on macOS
+
+1. Install the [Mac collector](#collection-and-recovery) and run `npm ci && npm run build`. If the collector is already running, `python3 scripts/install_etf_service.py --archive-only` refreshes the archive without restarting live collection.
+2. Open [scripts/open-sip.command](../scripts/open-sip.command) in Terminal. On first use enter an [Alpaca Paper](https://app.alpaca.markets/) key ID and secret at the hidden prompts. The setup checks historical access for both ETFs before saving the pair to macOS Keychain. Use only a dedicated paper account. Never paste credentials into a browser form on TradeBo, a chat or a GitHub issue.
+3. Select a test date. The local view refreshes every five minutes. Closing the viewer leaves the archive agent running. The [public view](https://chencharl.github.io/Trade_bo/#lab-open) can also open a matching `TradeBo-SIP-YYYY-MM-DD.json` from `~/Library/Application Support/TradeBo/minute-service/state/comparisons/`. The selected file stays in browser memory for that session date. Reopen the file to see a newer snapshot. Without a file, the public page shows the two Yahoo readings and leaves the third column empty.
+
+[Alpaca’s free historical access](https://docs.alpaca.markets/us/docs/market-data-faq) requires a delay of at least 15 minutes for SIP. TradeBo waits 16 minutes and uses the [historical bars API](https://docs.alpaca.markets/us/reference/stockbars). The [private client](../scripts/etf_sip.py) sends credentials only in HTTPS headers to the data host. It follows no redirects and makes no trading requests. [Alpaca restricts redistribution](https://alpaca.markets/support/redistribute-alpaca-api). The archive keeps the data and scores outside Git. The local viewer binds to loopback. GitHub’s standby continues the original collection without any provider credentials.
+
+### What counts as a difference?
+
+- The sidecar contract is `etf-sip-check-1`. Request SPY and VTI together using raw, one-minute bars. A bar labelled 09:30 represents the minute ending 09:31 ET. Reject pagination, wrong instruments, duplicates, invalid prices, off-grid or out-of-window bars. Zero volume gives no match. Store the retrieval timestamp and SHA-256 of the response with each private comparison in SQLite.
+- Use each ETF’s frozen opening, distributions and prior history. First reproduce its recorded scores to within 1e-12. Only the input minute price changes. Never score a price-only observation. A provisional reduction means a score strictly below 50% if the session ended then. The official close remains separate.
+- Match the two reports to the same original prices and scores over their overlapping prefix. Compare prices on matched rows and decisions only on commonly scored minutes. The first reading is the reference. A changed decision is a threshold crossing in either direction. Compute the maximum absolute price and score differences from unrounded inputs. A missing minute resets every path. A confirmation requires six consecutive sub-50% minute closes. Compare the actual confirmation times even when totals agree. With no six-minute window the outcome is unavailable. Toggle **Yahoo only** to see the original matched-pair calculation on its own coverage.
+- The archive checks mature history approximately every 15 minutes. It takes a separate reading from 16:30 ET, retrying partial final coverage hourly during the study. The Mac must be awake to retrieve SIP history. After a missed run, the next pass can use stored public checkpoints. Run `"$HOME/Library/Application Support/TradeBo/minute-service/venv/bin/python" scripts/etf_sip.py` for a manual refresh or add `--setup` to replace credentials. For a read-only review run `git fetch origin forward-data` then `node --import tsx scripts/audit-sip.mjs 2026-12-15`. It lists dates and counts without exporting prices or credentials.
+
 ## Collection and recovery
 
-The [independent service](../scripts/etf_service.py) records each fund in a private [SQLite database](../scripts/etf_store.py). The direct observations, accepted public records and later checks are separate. WAL transactions protect restarts. A duplicate is idempotent and a conflicting value or shorter prefix is rejected. No inbound server port, database upload or token in the page is needed.
+The [independent service](../scripts/etf_service.py) records each fund in a private [SQLite database](../scripts/etf_store.py). The direct observations, accepted public records and later checks are separate. WAL transactions protect restarts. A duplicate is idempotent and a conflicting value or shorter prefix is rejected. The collectors require no inbound port. The optional private viewer listens on loopback only.
 
 The Mac is the primary publisher. The hosted job samples independently so that a sleeping laptop does not force the next worker to reconstruct a live observation from history. Both collectors try at seconds 8, 24, 41 and 53 when needed. Each checks the same exchange calendar and waits for a verified opening receipt before scoring. The primary publishes complete five-minute batches. At second 41 the backup can publish an overdue batch. A new warning, shift handoff, or the bell can force an earlier checkpoint. The hosted worker handles delivery and deduplication. Every checkpoint checks the previous Git blob, preserves the accepted prefix and records the source and time range in `batches`. On December 15, rows before the first batch came from the original hosted collector. They remain in the study.
 
@@ -65,7 +88,7 @@ The [December 10 run](https://github.com/Chencharl/Trade_bo/actions/runs/4851522
 
 The review used the public opening and minute ledgers and positive-volume Yahoo Finance one-minute closes. An isolated live check matched both funds' published prices and model scores at 13:38, 13:39 and 13:40 ET on December 14. An audit through 13:42 ET found 21 timely minutes and 135 recovered minutes per fund. The screenshot above captures an earlier partial replay.
 
-## Collection and recovery
+## Opening delay and audit recovery
 
 **December 14 opening.** The 20-minute source delay made 09:50 ET the first eligible collection time. No earlier scheduled ledger run was recorded that morning. The [first ledger run](https://github.com/Chencharl/Trade_bo/actions/runs/49330389515) started via dispatch at 11:06:33 ET. Both collection steps took about a second. SPY was recorded 19 seconds after dispatch and VTI 25 seconds after dispatch. The first 231 minutes of price coverage were lost, including 96 before the official receipt. The 135 missing eligible warning minutes are a subset of those 231.
 

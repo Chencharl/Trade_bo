@@ -17,8 +17,7 @@
 .rv-grid article {
   min-width: 0;
 }
-.rv-head,
-.rv-line {
+.rv-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -28,11 +27,6 @@
 .rv-head {
   background: #e8eff7;
   padding: 0.45rem 0.65rem;
-}
-.rv-line {
-  font-size: 0.85rem;
-  padding: 0.28rem 0;
-  border-bottom: 1px solid #e1e9f3;
 }
 .rv-grid article p {
   font-size: 0.95rem;
@@ -112,4 +106,100 @@
 }
 .spy-main .rv tbody td {
   text-align: right;
+}
+.rv-source,
+.rv-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.rv-source {
+  margin-top: 0.7rem;
+  border-block: 1px solid #cfdded;
+  padding: 0.55rem 0;
+  font-size: 0.9rem;
+}
+.rv-source div {
+  margin-right: auto;
+}
+.rv-source button,
+.rv-picker button,
+.rv-picker select {
+  border: 1px solid #b2c3db;
+  border-radius: 5px;
+  background: #fff;
+  color: #204f89;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.rv-source button:hover,
+.rv-picker button:hover {
+  background: #edf4ff;
+}
+.rv-source small,
+.rv-confirm small,
+.rv article > small,
+.rv table small {
+  display: block;
+  color: #516784;
+  font-weight: 400;
+}
+.rv-picker label {
+  font-size: 0.82rem;
+  color: #516784;
+}
+.rv-summary tbody tr:first-child {
+  background: #f3f7fc;
+  color: #152f53;
+  font-weight: 650;
+}
+.rv-confirm {
+  margin: 0.62rem 0;
+  font-size: 0.88rem;
+  color: #203b61;
+}
+.rv-confirm small {
+  overflow-wrap: anywhere;
+}
+.rv-grid article p {
+  overflow-wrap: anywhere;
+  margin: 0.55rem 0 0;
+}
+.rv-grid details {
+  margin-top: 0.65rem;
+}
+.rv-grid .rv-scroll {
+  font-size: 0.8rem;
+}
+.rv table small {
+  font-size: 0.76rem;
+}
+.rv-grid table th,
+.rv-grid table td {
+  white-space: nowrap;
+}
+@media (max-width: 920px) {
+  .rv-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 450px) {
+  .spy-main .rv table :is(th, td, small) {
+    font-size: clamp(0.6rem, 2.85vw, 0.77rem);
+    padding-inline: 0;
+    letter-spacing: -0.015em;
+  }
+  .rv-grid table th {
+    white-space: normal;
+  }
+}
+
+.rv-audit {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.rv-source input[hidden] {
+  display: none;
 }

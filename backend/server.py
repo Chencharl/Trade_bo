@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
@@ -14,6 +15,7 @@ from .engine import answer_question, build_dashboard
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
+COMPARISONS = Path.home() / "Library/Application Support/TradeBo/minute-service/state/comparisons"
 PAPER_ORDERS: list[dict] = []
 PAPER_LOCK = Lock()
 
@@ -86,6 +88,20 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path)
         if path.path.startswith("/api/") and not self.local_api_request():
             return self._json(403, {"error": "Local requests only."})
+        if path.path.startswith("/api/etf-sip/"):
+            day = path.path.removeprefix("/api/etf-sip/")
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+                return self._json(400, {"error": "Invalid session."})
+            target = COMPARISONS / ("TradeBo-SIP-" + day + ".json")
+            try:
+                if not target.is_symlink() and target.stat().st_size <= 200000:
+                    report = json.loads(target.read_bytes())
+                    if (isinstance(report, dict) and report.get("version") == "etf-sip-check-1"
+                            and report.get("day") == day):
+                        return self._json(200, report)
+            except (OSError, ValueError):
+                pass
+            return self._json(404, {"error": "No private SIP report."})
         if path.path == "/api/dashboard":
             try:
                 mode = parse_qs(path.query).get("mode", ["demo"])[0]

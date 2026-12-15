@@ -98,3 +98,95 @@ export function revisionStats(f: Reread) {
     max: scored.length ? Math.max(...scored.map((r) => Math.abs(r[3]! - r[4]!) * 100)) : null,
   }
 }
+
+// An independent, delayed observation. Keep the forward and Yahoo reread contracts intact.
+export const sipVersion = 'etf-sip-check-1'
+
+export function validSip(r: Revision, original: Revision) {
+  try {
+    if (
+      r.version !== sipVersion ||
+      !validRevision({ ...r, version: 'etf-revisions-1' }, original.day)
+    )
+      return false
+    const cutoff = Math.min(Date.parse(r.through), Date.parse(original.through))
+    const limit = (cutoff - Date.parse(original.openAt)) / minute
+    return (
+      r.funds.SPY.digest === r.funds.VTI.digest &&
+      r.funds.SPY.retrieved === r.funds.VTI.retrieved &&
+      Date.parse(r.funds.SPY.retrieved) >= Date.parse(r.through) + 16 * minute &&
+      funds.every((symbol) => {
+        const prefix = (f: Reread) =>
+          f.rows.filter(([m]) => m <= limit).map(([m, p, , score]) => [m, p, score])
+        return (
+          JSON.stringify(prefix(r.funds[symbol])) === JSON.stringify(prefix(original.funds[symbol]))
+        )
+      })
+    )
+  } catch {
+    return false
+  }
+}
+
+export type Print = [
+  number,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+]
+
+export function comparePrints(primary: Reread, sip?: Reread) {
+  const independent = new Map(sip?.rows.map((row) => [row[0], row]))
+  const rows: Print[] = primary.rows.map(([m, a, b, x, y]) => {
+    const other = independent.get(m)
+    return [m, a, b, other?.[2] ?? null, x, y, other?.[4] ?? null]
+  })
+  const keys = sip ? ([0, 1, 2] as const) : ([0, 1] as const)
+  const paired = rows.filter((row) => keys.every((i) => row[i + 1] !== null))
+  const common = paired.filter((row) => row[4] !== null)
+  // Missing from ANY input breaks ALL three confirmation clocks.
+  const paths = keys.map((i) => {
+    const aligned: Pair[] = common.map((r) => [r[0], r[1]!, r[i + 1], r[4], r[i + 4]])
+    const [low, five] = marks(aligned, 4)
+    const changes = aligned.filter(flip).map((r) => r[0])
+    return {
+      low,
+      five,
+      changes,
+      prices: paired.filter((r) => r[1] !== r[i + 1]).length,
+      maxScore: common.length
+        ? Math.max(...common.map((r) => Math.abs(r[4]! - r[i + 4]!) * 100))
+        : null,
+      max: paired.length ? Math.max(...paired.map((r) => Math.abs(r[1]! - r[i + 1]!))) : null,
+    }
+  })
+  const flips = new Set(paths.flatMap((p) => p.changes))
+  const shifted = new Set(
+    paths.flatMap((p) => p.five).filter((m) => paths.some((p) => !p.five.includes(m))),
+  )
+  const windows = common.filter(
+    ([m], i) =>
+      i >= protocol.waitMinutes[1] &&
+      m - common[i - protocol.waitMinutes[1]][0] === protocol.waitMinutes[1],
+  ).length
+  const important = [...rows].reverse()
+  const focus =
+    important.find((r) => shifted.has(r[0])) ??
+    important.find((r) => flips.has(r[0])) ??
+    common.at(-1) ??
+    paired.at(-1) ??
+    rows.at(-1)
+  return {
+    rows,
+    paired: paired.length,
+    scored: common.length,
+    paths,
+    flips,
+    shifted,
+    windows,
+    focus,
+  }
+}

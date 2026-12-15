@@ -1,5 +1,6 @@
 """Install or update the independent Mac collector. No credentials in service files."""
 
+import argparse
 import os
 import plistlib
 import shutil
@@ -7,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 
-def install():
+def install(archive_only=False):
     os.umask(0o077)
     gh = shutil.which("gh")
     if (
@@ -73,6 +74,8 @@ def install():
         ("service", 60, ["--role", "primary"]),
         ("archive", 300, []),
     ):
+        if archive_only and task == "service":
+            continue
         label = "com.tradebo.minute-" + task
         target = Path.home() / "Library/LaunchAgents" / (label + ".plist")
         target.parent.mkdir(exist_ok=True)
@@ -104,4 +107,10 @@ def install():
 
 
 if __name__ == "__main__":
-    install()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--archive-only",
+        action="store_true",
+        help="Keep the live collector running during a review update",
+    )
+    install(parser.parse_args().archive_only)

@@ -73,3 +73,69 @@ test('an unpublished batch stays pending, but a dead collector still shows its g
   assert.equal(measureCoverage(s, at(21), live, undefined, Date.parse(at(36))).missed, 4)
   assert.equal(measureCoverage(s, at(21), live, undefined, Date.parse(at(397))).missed, 364)
 })
+
+import { comparePrints, validSip, sipVersion } from '../src/lab/revisionData'
+test('private SIP file must share the day, opening prices, scores, digest and timestamp', () => {
+  const sip = { ...report, version: sipVersion, funds: { SPY: f, VTI: f } }
+  assert.ok(validSip(sip, report))
+  assert.ok(!validSip(report, report))
+  for (const other of [
+    { ...sip, day: '2026-12-16' },
+    { ...sip, modelHash: 'x' },
+    { ...sip, funds: { SPY: { ...f, digest: 'a'.repeat(64) }, VTI: f } },
+    { ...sip, funds: { SPY: { ...f, rows: rows.slice(1) }, VTI: f } },
+    {
+      ...sip,
+      funds: { SPY: { ...f, rows: [[1, 11, 8, null, null] as Pair, ...rows.slice(1)] }, VTI: f },
+    },
+  ])
+    assert.ok(!validSip(other, report))
+})
+test('one common clock, equality, unscored prices and partial windows', () => {
+  const equal = { ...f, rows: rows.map(([m, p, , x]): Pair => [m, p, p, x, x]) }
+  const a = comparePrints(equal, f)
+  assert.equal(a.paired, 7)
+  assert.equal(a.scored, 6)
+  assert.equal(a.windows, 1)
+  assert.deepEqual([...a.flips], [22])
+  assert.deepEqual(
+    a.paths.map((p) => p.five),
+    [[26], [26], []],
+  )
+  assert.deepEqual([...a.shifted], [26])
+  const gap = comparePrints(equal, { ...f, rows: f.rows.filter((r) => r[0] !== 22) })
+  assert.equal(gap.windows, 0)
+  assert.deepEqual(
+    gap.paths.map((p) => p.five),
+    [[], [], []],
+  )
+  assert.deepEqual(
+    gap.paths.map((p) => p.low),
+    [
+      [21, 23],
+      [21, 23],
+      [21, 23],
+    ],
+  )
+  assert.equal(comparePrints(equal, { ...f, rows: [] }).scored, 0)
+  assert.equal(comparePrints(equal).paths.length, 2)
+})
+test('same warning totals can conceal a one-minute change', () => {
+  const path = (delayed: boolean) => ({
+    ...f,
+    rows: Array.from({ length: 7 }, (_, j): Pair => [
+      21 + j,
+      10,
+      delayed && !j ? 11 : 10,
+      0.49999,
+      delayed && !j ? 0.5 : 0.49999,
+    ]),
+  })
+  const a = comparePrints(path(false), path(true))
+  assert.deepEqual(
+    a.paths.map((p) => p.five),
+    [[26], [26], [27]],
+  )
+  assert.deepEqual([...a.shifted], [26, 27])
+  assert.equal(a.focus?.[0], 27)
+})

@@ -17,3 +17,6 @@ playwright-report/
 *.db
 *.db-wal
 *.db-shm
+# Private, delayed SIP extracts and local opt-in marker
+TradeBo-SIP-*.json
+sip.enabled
