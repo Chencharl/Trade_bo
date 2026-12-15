@@ -176,6 +176,12 @@ export default function SessionHealth({
         </button>
       )}
       {plan.dates.includes(day) && days[day] && <Revisions day={day} key={day} t={t} />}
+      <p>
+        <a href="#lab-price">
+          {t('Replay these price gaps near the 50% cutoff', '用实测价差回放接近 50% 的历史交易日')}{' '}
+          ↗
+        </a>
+      </p>
       <details>
         <summary>{t('How are delays and exceptions measured?', '如何计算延迟和异常？')}</summary>
         <p>

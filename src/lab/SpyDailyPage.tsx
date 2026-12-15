@@ -1,3 +1,4 @@
+import PriceStress from './PriceStress'
 import StressStudy from './StressStudy'
 import MinuteWaitStudy from './MinuteWaitStudy'
 import OpeningMonitor from './OpeningMonitor'
@@ -399,6 +400,7 @@ export default function SpyDailyPage({
   latest = false,
   observed = false,
   minute = false,
+  price = false,
   stress = false,
 }: {
   forward?: boolean
@@ -407,6 +409,7 @@ export default function SpyDailyPage({
   reviews?: boolean
   observed?: boolean
   minute?: boolean
+  price?: boolean
   stress?: boolean
   latest?: boolean
 }) {
@@ -424,7 +427,7 @@ export default function SpyDailyPage({
     [err, setErr] = useState(false),
     [attempt, retry] = useState(0)
   useEffect(() => {
-    if (minute || observed || stress || forward || paired || launch || reviews) return
+    if (price || minute || observed || stress || forward || paired || launch || reviews) return
     const c = new AbortController()
     setErr(false)
     Promise.all(
@@ -453,17 +456,22 @@ export default function SpyDailyPage({
         if (!c.signal.aborted) setErr(true)
       })
     return () => c.abort()
-  }, [attempt, forward, paired, launch, reviews, stress, observed, minute])
+  }, [attempt, forward, paired, launch, reviews, stress, observed, minute, price])
   return (
     <div className="atlas-app lab-app" lang={zh ? 'zh-CN' : 'en'}>
       <LabHeader />
       <main className="lab-main spy-main">
         <div className="spy-mast">
           <h1>Strategy Lab</h1>
-          {minute ? (
+          {minute || price ? (
             <>
               <a href="#lab">{t('Research home', '研究首页')}</a>
               <a href="#lab-open">{t('Session monitor', '盘中跟踪')}</a>
+              {price ? (
+                <a href="#lab-minute">{t('Minute warning study', '分钟预警研究')}</a>
+              ) : (
+                <a href="#lab-price">{t('Price sensitivity', '价差压力测试')}</a>
+              )}
             </>
           ) : (
             <>
@@ -476,6 +484,9 @@ export default function SpyDailyPage({
                 <a href="#lab-etf-reviews">{t('Daily & weekly reviews', '每日与每周复盘')}</a>
               )}
               <a href="#lab-minute">{t('Minute warning study', '分钟预警研究')}</a>
+              {(latest || observed) && (
+                <a href="#lab-price">{t('Price sensitivity', '价差压力测试')}</a>
+              )}
               {paired && <a href="#lab-etf-launch">{t('Dec 3–4 recap', '12 月 3–4 日复盘')}</a>}
               {!paired && <a href="#lab-etfs">{t('SPY vs VTI', 'SPY 与 VTI')}</a>}
               <a href="#lab-spy-costs">{t('Trading costs', '交易成本')}</a>
@@ -498,7 +509,9 @@ export default function SpyDailyPage({
         </div>
         {latest && !reviews && <OpeningMonitor t={t} showCoverage={false} />}
         {latest && <LatestPositions t={t} />}
-        {minute ? (
+        {price ? (
+          <PriceStress t={t} />
+        ) : minute ? (
           <MinuteWaitStudy t={t} />
         ) : observed ? (
           <OpeningMonitor t={t} />

@@ -16,6 +16,7 @@ const currentRoute = () =>
     ? 'daily'
     : window.location.hash === '#lab' ||
         window.location.hash === '#lab-open' ||
+        window.location.hash === '#lab-price' ||
         window.location.hash === '#lab-minute' ||
         window.location.hash === '#lab-stress' ||
         window.location.hash === '#lab-forward' ||
@@ -113,6 +114,7 @@ function Root() {
       {(route === 'daily' ||
         route === '#lab' ||
         route === '#lab-open' ||
+        route === '#lab-price' ||
         route === '#lab-minute' ||
         route === '#lab-stress' ||
         route === '#lab-forward' ||
@@ -124,6 +126,7 @@ function Root() {
             latest={route === '#lab' || route === '#lab-etf-reviews'}
             observed={route === '#lab-open'}
             minute={route === '#lab-minute'}
+            price={route === '#lab-price'}
             stress={route === '#lab-stress'}
             forward={route === '#lab-forward'}
             paired={route === '#lab-etfs'}

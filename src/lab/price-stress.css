@@ -1,0 +1,366 @@
+.ps {
+  --ps-ink: #1d304e;
+  --ps-muted: #49627e;
+  --ps-frost: #edf3fb;
+  --ps-cobalt: #3158b4;
+  --ps-rust: #a23e24;
+  --ps-teal: #16695e;
+  font-size: 15px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.ps .ps-intro {
+  padding: 26px 0 18px;
+}
+.ps .ps-intro h2 {
+  font-size: clamp(25px, 2.6vw, 34px);
+  margin: 6px 0;
+}
+.ps p {
+  margin: 0;
+  color: var(--ps-muted);
+}
+.ps h3 {
+  margin: 0;
+  font:
+    600 19px 'Space Grotesk',
+    sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--ps-ink);
+}
+.ps-sheet {
+  border: 1px solid var(--lab-line);
+  border-radius: 7px;
+  background: white;
+}
+.ps-controls,
+.ps-controls [role='group'],
+.ps-line,
+.ps-first,
+.ps-stat,
+.ps-jumps,
+.ps-slider {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.ps-controls {
+  padding: 14px 20px 8px;
+}
+.ps-controls [role='group'] {
+  gap: 3px;
+  padding: 3px;
+  background: var(--ps-frost);
+  border-radius: 5px;
+}
+.ps-controls button {
+  border: 1px solid transparent;
+  background: transparent;
+  font-weight: 500;
+}
+.ps-controls button:hover,
+.ps-matrix button:hover {
+  border-color: var(--ps-cobalt);
+}
+.ps button[aria-pressed='true'] {
+  background: var(--ps-cobalt);
+  color: #fff;
+}
+.ps-slider {
+  flex: 1;
+  min-width: 180px;
+}
+.ps-slider input {
+  accent-color: var(--ps-cobalt);
+  cursor: pointer;
+  min-width: 0;
+  flex: 1;
+}
+.ps-slider b {
+  width: 65px;
+}
+.ps-note {
+  font-size: 14px;
+  padding: 2px 20px 13px;
+}
+.ps-note span {
+  display: inline-block;
+  margin-left: 5px;
+  font-weight: 600;
+}
+.ps-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--lab-line);
+}
+.ps-pair article {
+  min-width: 0;
+  padding: 15px 22px 19px;
+}
+.ps-pair article + article {
+  border-left: 1px solid var(--lab-line);
+}
+.ps-line {
+  justify-content: space-between;
+  gap: 3px 9px;
+  color: var(--ps-muted);
+  font-size: 14px;
+}
+.ps-line + .ps-line {
+  margin-top: 5px;
+}
+.ps-line b {
+  color: var(--ps-ink);
+  font-weight: 600;
+}
+.ps-stat {
+  margin: 5px 0 10px;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.ps-stat strong,
+.ps-first strong {
+  font:
+    500 34px/1.15 'IBM Plex Mono',
+    monospace;
+  letter-spacing: -0.045em;
+}
+.ps-stat small,
+.ps-first strong span {
+  font-size: 21px;
+  color: var(--ps-muted);
+}
+.ps-counts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: #dce5f3;
+  margin: 10px 0 13px;
+}
+.ps-counts span {
+  background: var(--ps-frost);
+  color: var(--ps-muted);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.ps-counts b {
+  font:
+    500 18px 'IBM Plex Mono',
+    monospace;
+  color: var(--ps-ink);
+}
+.ps-limits {
+  padding: 23px 20px 25px;
+}
+.ps-matrix {
+  display: grid;
+  grid-template-columns: 52px repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+  margin-top: 12px;
+}
+.ps-matrix div {
+  display: contents;
+}
+.ps-matrix span {
+  font-size: 14px;
+  color: var(--ps-muted);
+  text-align: center;
+}
+.ps-matrix button {
+  color: var(--ps-cobalt);
+  font:
+    500 15px 'IBM Plex Mono',
+    monospace;
+  padding: 7px 0;
+}
+.ps-picker h3 {
+  margin-right: auto;
+}
+.ps-first {
+  margin: 14px 0 10px;
+  justify-content: space-between;
+}
+.ps-first strong {
+  font-size: clamp(21px, 2.2vw, 29px);
+}
+.ps .ps-change {
+  color: var(--ps-rust);
+}
+.ps-clock {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 0 6px;
+}
+.ps-clock div {
+  display: flex;
+  flex: 1;
+  margin-left: 18px;
+  justify-content: space-between;
+  font:
+    12px 'IBM Plex Mono',
+    monospace;
+  color: var(--ps-muted);
+}
+.ps-clock button {
+  font-size: 20px;
+  line-height: 1;
+  height: 32px;
+  width: 32px;
+  padding: 0;
+}
+.ps-clock button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ps-lane {
+  display: grid;
+  grid-template-columns: 54px repeat(17, minmax(0, 1fr));
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 3px;
+  font-size: 13px;
+}
+.ps-lane span:not(:first-child) {
+  display: grid;
+  place-items: center;
+  height: 29px;
+  background: var(--ps-frost);
+  color: var(--ps-muted);
+  border-radius: 2px;
+  font-size: 15px;
+}
+.ps-lane span.ps-gap {
+  background: white;
+  outline: 1px dashed #b4c4d3;
+  outline-offset: -1px;
+}
+.ps-lane span.ps-low {
+  background: #ccdfff;
+  color: #164897;
+}
+.ps-lane span.ps-hit {
+  background: var(--ps-teal);
+  color: white;
+}
+.ps-jumps {
+  margin: 10px 0;
+  gap: 5px;
+  color: var(--ps-muted);
+  font-size: 13px;
+}
+.ps-jumps button {
+  padding: 4px 7px;
+}
+.ps summary,
+.ps a {
+  color: #305681;
+  text-underline-offset: 3px;
+}
+.ps details {
+  font-size: 14px;
+}
+.ps footer {
+  padding: 16px 0 5px;
+  font-size: 14px;
+}
+.ps footer p {
+  margin-bottom: 6px;
+}
+@media (max-width: 950px) {
+  .ps-pair article {
+    padding: 14px;
+  }
+  .ps-counts span {
+    display: grid;
+    gap: 0;
+    text-align: center;
+    justify-content: center;
+    padding: 6px 4px;
+  }
+  .ps-lane {
+    grid-template-columns: 39px repeat(17, minmax(0, 1fr));
+  }
+  .ps-clock div {
+    margin-left: 4px;
+  }
+}
+@media (max-width: 740px) {
+  .ps-pair {
+    grid-template-columns: 1fr;
+  }
+  .ps-pair article + article {
+    border-left: 0;
+    border-top: 1px solid var(--lab-line);
+  }
+  .ps .ps-intro {
+    padding: 15px 0;
+  }
+  .ps-controls {
+    padding: 12px;
+    gap: 6px;
+  }
+  .ps-controls [role='group'] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .ps-controls button,
+  .ps-controls select {
+    padding: 7px 4px;
+    font-size: 14px;
+  }
+  .ps-picker h3 {
+    width: 100%;
+    margin-bottom: 4px;
+  }
+  .ps-limits {
+    padding: 19px 0;
+  }
+  .ps-matrix {
+    grid-template-columns: 34px repeat(5, minmax(0, 1fr));
+    gap: 4px 2px;
+  }
+  .ps-matrix span,
+  .ps-matrix button {
+    font-size: clamp(10px, 3vw, 14px);
+    min-height: 34px;
+    align-content: center;
+  }
+  .ps-matrix b {
+    font-size: 12px;
+  }
+  .ps-note {
+    padding: 0 12px 12px;
+  }
+  .ps-note span {
+    margin: 4px 0 0;
+  }
+  .ps-stat strong {
+    font-size: 29px;
+  }
+  .ps-counts span {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .ps-counts b {
+    font-size: 15px;
+  }
+}
+.ps-lane span[data-flip] {
+  box-shadow: inset 0 0 0 2px var(--ps-rust);
+}
+.ps-link {
+  font-size: 14px;
+  order: 1;
+}

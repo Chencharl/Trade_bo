@@ -8,6 +8,8 @@ When a strategy sells to avoid a loss, does it buy back in time for the recovery
 
 **Phase 1 · Can we trust the data?** [Follow the five-session check](https://chencharl.github.io/Trade_bo/#lab-open) for SPY and VTI. Each day starts at 09:30 ET. See how many of 390 minutes arrived on time, how long they took and where the feed went quiet. Compare each first price with a later reading. [Check a third price without an API key](docs/STRATEGY_FORWARD_MINUTE_ALERTS.md#keyless-minute-check) to see whether the model changes its decision or confirms a warning at a different minute. [How the check works](docs/STRATEGY_FORWARD_MINUTE_ALERTS.md)
 
+[How many cents change a warning?](https://chencharl.github.io/Trade_bo/#lab-price) Replaying one day of Yahoo price revisions changed the first five-minute alert on 2 of 98 historical days for SPY and 3 for VTI. [See which dates changed and why](docs/STRATEGY_PRICE_STRESS.md).
+
 In the stress test, choose a past sell-off or enter your own opening gap and intraday move. The two charts show when each model would sell and what that delay would cost on your position. [December 4 starting positions and results](docs/STRATEGY_ETF_STRESS.md)
 
 Three simulated accounts start with $10,000 each. One follows the frozen model, one follows the monthly trend filter, and one holds SPY. Starting November 30, 2026, TradeBo publishes each signal after the New York close and prices any resulting order at the next regular open. The [December 3 opening review](https://chencharl.github.io/Trade_bo/?opening=2026-12-03#lab-forward) shows what each account traded and how much of its lead or shortfall came from overnight prices and trading costs. [Forward-test rules and public receipts](docs/STRATEGY_SPY_FORWARD.md)
