@@ -12,6 +12,7 @@ import {
   type Statistics,
 } from './sessionHealthData'
 import type { Text } from './spyDaily'
+import Revisions from './Revisions'
 import './session-health.css'
 
 const hm = (v: string) => time(v).slice(11, 16)
@@ -174,6 +175,7 @@ export default function SessionHealth({
           {t('Reload session quality', '重新读取全日采集记录')}
         </button>
       )}
+      {plan.dates.includes(day) && days[day] && <Revisions day={day} key={day} t={t} />}
       <details>
         <summary>{t('How are delays and exceptions measured?', '如何计算延迟和异常？')}</summary>
         <p>

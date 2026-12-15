@@ -18,7 +18,12 @@ export type Audit = {
   closeAt: string
   funds: Record<SymbolName, AuditFund>
 }
-export type Window = { openAt: string; closeAt: string }
+export type Window = {
+  openAt: string
+  closeAt: string
+  sealedThrough?: string
+  batchMinutes?: number
+}
 export function validAudit(v: Audit, day: string) {
   try {
     const start = Date.parse(v.openAt),
@@ -83,6 +88,11 @@ export function measureCoverage(
   const replay = new Map(
     Object.entries(audit?.recovered ?? {}).map(([stamp, p]) => [Date.parse(stamp), p]),
   )
+  const sealed = Date.parse(session.sealedThrough ?? '')
+  const dueThrough =
+    session.batchMinutes === 5 && sealed >= open && sealed < close && now < close + 7 * minute
+      ? Math.max(sealed, now - 7 * minute)
+      : now
   const slots = []
   for (let at = open + minute; at < close; at += minute) {
     const point = live.get(at)
@@ -94,7 +104,7 @@ export function measureCoverage(
           ? 'before'
           : point
             ? 'live'
-            : at + minute > now
+            : at + minute > now || at > dueThrough
               ? 'waiting'
               : backfill
                 ? 'replay'

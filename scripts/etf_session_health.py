@@ -11,6 +11,7 @@ from statistics import median
 
 from etf_minute_forward import MINUTE, NY, SYMBOLS, UTC, calendar, load, summarize
 from etf_stress import encoded
+from etf_store import audit_limit
 from spy_forward import ROOT, PROTOCOLS, iso
 from spy_forward_ops import LEDGERS, REPO, bot_issues, gh
 from spy_forward_publish import publish_snapshot
@@ -109,7 +110,11 @@ def review(book, reports, now):
     opening, closing = (datetime.fromisoformat(book[k]) for k in ("openAt", "closeAt"))
     # Leave the 60s arrival window plus one minute for publication.
     through = max(
-        opening, min(closing, now.replace(second=0, microsecond=0) - 2 * MINUTE)
+        opening,
+        min(
+            closing,
+            audit_limit(book, now).replace(second=0, microsecond=0) - 2 * MINUTE,
+        ),
     )
     funds = {}
     for symbol in SYMBOLS:

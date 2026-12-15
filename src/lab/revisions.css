@@ -1,0 +1,115 @@
+.rv {
+  margin-top: 0.9rem;
+  border-top: 2px solid #203b61;
+  padding: 0.9rem 0.2rem 0;
+}
+.rv h3 {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.2rem;
+}
+.rv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0.75rem 0;
+  gap: 1.65rem;
+}
+.rv-grid article {
+  min-width: 0;
+}
+.rv-head,
+.rv-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.rv-head {
+  background: #e8eff7;
+  padding: 0.45rem 0.65rem;
+}
+.rv-line {
+  font-size: 0.85rem;
+  padding: 0.28rem 0;
+  border-bottom: 1px solid #e1e9f3;
+}
+.rv-grid article p {
+  font-size: 0.95rem;
+  color: #203b61;
+  font-weight: 600;
+}
+.rv-grid .rv-impact,
+.rv-grid article p.rv-impact {
+  color: #a23d25;
+}
+.rv details summary {
+  color: #204f89;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.rv label {
+  display: block;
+  margin: 0.45rem 0;
+}
+.rv-scroll {
+  max-height: 18rem;
+  overflow: auto;
+}
+.rv table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.rv table th,
+.rv table td {
+  padding: 0.4rem 0.2rem;
+  border-bottom: 1px solid #e1e9f3;
+  text-align: right;
+}
+.rv table th:first-child {
+  text-align: left;
+}
+.rv thead th {
+  position: sticky;
+  top: 0;
+  background: #fff;
+}
+.rv :focus-visible {
+  outline: 2px solid #2f67b7;
+  outline-offset: 2px;
+}
+@media (max-width: 740px) {
+  .rv-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .rv table,
+  .rv table small {
+    font-size: 0.74rem;
+  }
+}
+.spy-main .rv table {
+  display: table;
+}
+.spy-main .rv thead {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  overflow: visible;
+}
+.spy-main .rv tbody {
+  display: table-row-group;
+}
+.spy-main .rv tbody tr {
+  display: table-row;
+}
+.spy-main .rv tbody :is(th, td) {
+  padding: 0.4rem 0.2rem;
+  border-bottom: 1px solid #e1e9f3;
+}
+.spy-main .rv tbody td {
+  text-align: right;
+}

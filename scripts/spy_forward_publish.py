@@ -81,6 +81,10 @@ def publish(path, before, symbol="SPY"):
 def publish_snapshot(filename, data, old, message, before_write=None):
     endpoint = f"repos/{REPO}/contents/{filename}"
     previous_sha = git_blob(old) if old is not None else None
+    if os.getenv("TRADEBO_SPOOL") and not before_write:
+        from etf_batch import stage
+
+        return stage(Path(os.environ["TRADEBO_SPOOL"]), filename, data, previous_sha)
     payload = dict(
         branch="forward-data", content=base64.b64encode(data).decode(), message=message
     )

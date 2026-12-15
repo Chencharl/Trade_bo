@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import Future
 import sys
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import etf_minute_forward as fw
 import etf_forward_checks as checks
+import etf_service as service
 
 DAY = "2026-12-10"
 UTC = timezone.utc
@@ -99,8 +101,9 @@ class ForwardMinuteTests(unittest.TestCase):
             indicators={"quote": [dict(close=[10, 11, 9], volume=[100, 0, 100])]},
         )
         basis = (10, lambda p: p * 0 + 0.49, BASE)
-        with patch.object(fw, "fetch_chart", return_value=(c, "a" * 64)), patch.object(
-            fw, "datetime", fixed
+        with (
+            patch.object(fw, "fetch_chart", return_value=(c, "a" * 64)),
+            patch.object(fw, "datetime", fixed),
         ):
             self.assertIsNone(fw.live_bar("SPY", SESSION, basis))
             c["indicators"]["quote"][0]["volume"][1] = 100
@@ -113,11 +116,14 @@ class ForwardMinuteTests(unittest.TestCase):
         fw.advance(self.book, BASE + timedelta(seconds=7))
         key, title, _ = next(fw.pending(self.book))
         issued = {"number": 321, "created_at": "2026-12-10T15:00:06Z"}
-        with tempfile.TemporaryDirectory() as folder, patch.object(
-            fw, "bot_issues", return_value=[dict(title=title, number=321)]
-        ), patch.object(fw, "gh", return_value=json.dumps(issued)) as api, patch.object(
-            fw, "publish_snapshot"
-        ) as publish:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(
+                fw, "bot_issues", return_value=[dict(title=title, number=321)]
+            ),
+            patch.object(fw, "gh", return_value=json.dumps(issued)) as api,
+            patch.object(fw, "publish_snapshot") as publish,
+        ):
             root = Path(folder)
             fw.save(root, self.book)
             fw.deliver(root, self.book)
@@ -163,6 +169,13 @@ class ForwardMinuteTests(unittest.TestCase):
                 "a" * 64,
             )
 
+        # Execute scheduled IO deterministically against the simulated clock.
+        class TimedPool:
+            def submit(self, fn, *args):
+                f = Future()
+                f.set_result(fn(*args))
+                return f
+
         issue_titles = []
         published = {}
 
@@ -181,21 +194,29 @@ class ForwardMinuteTests(unittest.TestCase):
             )
 
         basis = (100, lambda x: (x >= 100) * 0.1 + 0.45, BASE)
-        with tempfile.TemporaryDirectory() as folder, patch.object(
-            fw, "datetime", clock
-        ), patch.object(fw.time, "sleep", sleep), patch.object(
-            fw, "fetch_chart", side_effect=chart
-        ), patch.object(
-            fw, "model_at_open", return_value=basis
-        ), patch.object(
-            fw, "read_public", return_value={}
-        ), patch.object(
-            fw, "publish_snapshot", side_effect=publish
-        ), patch.object(
-            fw, "bot_issues", return_value=[]
-        ), patch.object(
-            fw, "gh", side_effect=send
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(fw, "datetime", clock),
+            patch.object(service, "datetime", clock),
+            patch.object(service.time, "sleep", sleep),
+            patch.object(
+                service, "remote", side_effect=lambda name: published.get(name)
+            ),
+            patch.object(
+                service,
+                "publish",
+                side_effect=lambda n, d, o, t, local: publish(n, d, o, t),
+            ),
+            patch.object(service, "ThreadPoolExecutor") as executor,
+            patch.object(fw, "request_open"),
+            patch.object(fw, "fetch_chart", side_effect=chart),
+            patch.object(fw, "model_at_open", return_value=basis),
+            patch.object(fw, "read_public", return_value={}),
+            patch.object(fw, "publish_snapshot", side_effect=publish),
+            patch.object(fw, "bot_issues", return_value=[]),
+            patch.object(fw, "gh", side_effect=send),
         ):
+            executor.return_value.__enter__.return_value = TimedPool()
             fw.run(Path(folder))
             book = fw.load(Path(folder), DAY, CAL)
             self.assertTrue(book["finished"])

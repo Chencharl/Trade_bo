@@ -50,6 +50,12 @@ export default function MinuteCoverage({
   const missedLabel = t('Missed minutes', '漏采分钟数')
   return (
     <div className="mc">
+      {session.sealedThrough && session.batchMinutes === 5 && (
+        <small>
+          {t('Published through ', '已发布至 ')}
+          {clock(session.sealedThrough)} ET · {t('5-minute batches', '每 5 分钟汇总')}
+        </small>
+      )}
       <dl className="mc-metrics">
         <div>
           <dt>{t('Warning coverage', '预警覆盖率')}</dt>

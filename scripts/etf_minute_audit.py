@@ -22,6 +22,7 @@ from etf_minute_forward import (
 from etf_intraday import model_at_open
 from etf_sampling import read_bars
 from etf_stress import encoded
+from etf_store import audit_limit
 from spy_forward import iso
 from spy_forward_ops import LEDGERS, bot_issues, gh, request_worker
 from spy_forward_publish import publish_snapshot
@@ -73,7 +74,7 @@ def audit_fund(book, symbol, report, now, previous, fetch, clock):
     official = iso(receipt) if receipt else None
     if any(r and r != official for r in [fund["receipt"], previous.get("receipt")]):
         raise ValueError("Opening receipt disagreement")
-    due = due_times(start, end, now, receipt)
+    due = due_times(start, end, audit_limit(book, now), receipt)
     live = {p["at"] for p in fund["bars"]}
     missing = [t for t in due if t not in live]
     recovered = {
@@ -131,7 +132,7 @@ def notify(record):
             )
         elif f["missing"]:
             lines.append(
-                f"- {symbol} · {f['missing']} missed live minutes, {f['missing']-f['unfilled']} recovered for replay, {f['unfilled']} still blank."
+                f"- {symbol} · {f['missing']} missed live minutes, {f['missing'] - f['unfilled']} recovered for replay, {f['unfilled']} still blank."
             )
     known = next((i for i in bot_issues(details=True) if i["title"] == title), None)
     if not lines and not known:
@@ -191,7 +192,7 @@ def audit_day(
         )
         record["funds"][s] = item
         summarize(
-            f"{day} {s} · timely {item['timely']}/{item['expected']} · replay {item['missing']-item['unfilled']} · blank {item['unfilled']}"
+            f"{day} {s} · timely {item['timely']}/{item['expected']} · replay {item['missing'] - item['unfilled']} · blank {item['unfilled']}"
             + (" · opening overdue" if item["overdue"] else "")
         )
         if error:

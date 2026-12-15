@@ -5,8 +5,6 @@ import json
 import math
 import os
 import re
-import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -210,7 +208,12 @@ def save(directory, book):
             str(path.relative_to(directory)),
             data,
             old,
-            "Record paired minute warnings " + book["day"],
+            (
+                "Register minute session "
+                if old is None
+                else "Reconcile minute receipts "
+            )
+            + book["day"],
         )
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
@@ -352,7 +355,7 @@ def check_progress(book, now, started, *, final=False):
         raise RuntimeError(", ".join(failures))
 
 
-def run(directory, register=False):
+def register_session(directory):
     now = datetime.now(UTC)
     today = now.astimezone(NY).date().isoformat()
     cal = calendar(now)
@@ -375,66 +378,25 @@ def run(directory, register=False):
                 )
     day = str(cal.date_to_session(max(START, today), direction="next").date())
     book = load(directory, day, cal)
-    start, end = (datetime.fromisoformat(book[k]) for k in ("openAt", "closeAt"))
+    if not layout(directory, day).exists():
+        from etf_store import BATCH
+
+        book.update(sealedThrough=book["openAt"], batchMinutes=BATCH)
     save(directory, book)
     index_sessions(directory)
-    if register or day != today or now < start - 60 * MINUTE or now >= end + MINUTE:
-        summarize(
-            f"Registered {day}. Live collection did not run at {eastern(iso(now))}."
-        )
-        return
-    started = now
-    bases = dict.fromkeys(SYMBOLS)
-    stop = min(end + MINUTE, now + 245 * MINUTE)
-    if stop < end:
-        stop = stop.replace(second=20, microsecond=0)
-    next_open_attempt = start + 20 * MINUTE
-    dispatch = None
-    with ThreadPoolExecutor(max_workers=len(SYMBOLS) + 1) as pool:
-        while (now := datetime.now(UTC)) < stop:
-            if now >= start:
-                if (
-                    os.environ.get("TRADEBO_HOSTED_DISPATCH") == "1"
-                    and next_open_attempt <= now < end
-                    and any(not f["receipt"] for f in book["funds"].values())
-                    and (dispatch is None or dispatch.done())
-                ):
-                    dispatch = pool.submit(request_open, now)
-                    next_open_attempt = now + 4 * MINUTE
-                jobs = {
-                    s: pool.submit(
-                        capture, s, day, book["funds"][s], (start, end), bases[s]
-                    )
-                    for s in SYMBOLS
-                }
-                for s, job in jobs.items():
-                    try:
-                        bases[s] = job.result()
-                    except Exception as error:
-                        print(
-                            s, "minute unavailable:", type(error).__name__, flush=True
-                        )
-                advance(book, datetime.now(UTC))
-                save(directory, book)
-                try:
-                    deliver(directory, book)
-                except Exception as error:
-                    print("Warning delivery pending:", type(error).__name__, flush=True)
-                check_progress(book, datetime.now(UTC), started)
-            now = datetime.now(UTC)
-            # Poll on the clock; retry during the same minute if the bar was delayed.
-            wake = now.replace(microsecond=0, second=0) + timedelta(
-                seconds=next((s for s in (8, 24, 41, 53) if s > now.second), 68)
-            )
-            if now < next_open_attempt and any(
-                not f["receipt"] for f in book["funds"].values()
-            ):
-                wake = min(wake, next_open_attempt)
-            time.sleep(max(0, (min(wake, stop) - now).total_seconds()))
-    advance(book, datetime.now(UTC))
-    save(directory, book)
-    deliver(directory, book)
-    check_progress(book, datetime.now(UTC), started, final=True)
+
+
+def run(directory, register=False):
+    if register:
+        return register_session(directory)
+    from etf_service import serve
+    from etf_store import Journal
+
+    db = Journal(directory / "quotes.sqlite")
+    try:
+        serve(directory, "backup", db)
+    finally:
+        db.close()
 
 
 if __name__ == "__main__":

@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+test.beforeEach(async ({ page }) => {
+  await page.route('https://raw.githubusercontent.com/**', (r) =>
+    r.fulfill({ status: 404, body: '' }),
+  )
+  await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 404, body: '' }))
+})
 const protocol = JSON.parse(readFileSync('research/etf-minute-forward.json', 'utf8'))
 const day = protocol.start
 const stamp = (minute: number, sec = 0) =>
@@ -101,7 +107,8 @@ test('read both forward rules and their delivery, gaps and verified paper fill',
     }),
   )
   await page.goto('/#lab-open')
-  const section = page.getByRole('region', { name: 'Forward minute warnings' })
+  const section = page.locator('.fw-study')
+  await expect(section).toHaveAccessibleName('Forward minute warnings')
   const spy = section.getByRole('article', { name: 'SPY forward warnings' })
   await expect(spy).toContainText('3 immediate')
   await expect(spy).toContainText('1 confirmed at 5 min')

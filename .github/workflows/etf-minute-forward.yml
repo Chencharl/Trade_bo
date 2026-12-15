@@ -74,8 +74,7 @@ jobs:
         if: ${{ !inputs.register }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TRADEBO_HOSTED_DISPATCH: '1'
-        run: python scripts/etf_minute_forward.py .forward-data
+        run: python scripts/etf_service.py .forward-data --role backup
       - name: Request the post-close review after the final arrival window
         if: ${{ !cancelled() && !inputs.register }}
         env:

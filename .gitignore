@@ -13,3 +13,7 @@ __pycache__/
 .coverage
 test-results/
 playwright-report/
+*.sqlite*
+*.db
+*.db-wal
+*.db-shm

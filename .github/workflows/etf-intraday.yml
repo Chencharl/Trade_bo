@@ -38,10 +38,6 @@ jobs:
     uses: ./.github/workflows/etf-minute-audit.yml
   sample:
     if: github.ref == 'refs/heads/main'
-    strategy:
-      fail-fast: false
-      matrix:
-        symbol: [SPY, VTI]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -63,22 +59,15 @@ jobs:
           cache: pip
           cache-dependency-path: scripts/requirements-forward.txt
       - run: python -m pip install -r scripts/requirements-forward.txt
-      - name: Record quotes, deliver the first warning and reconcile the close
+      - name: Record both funds, audit five-minute slots and replay recovered quotes
         env:
           GH_TOKEN: ${{ github.token }}
-          SYMBOL: ${{ matrix.symbol }}
           RETRY_SLOT: ${{ inputs.slot }}
-        run: python scripts/etf_intraday.py .forward-data --symbol "$SYMBOL" --slot "$RETRY_SLOT"
-      - name: Audit due windows, recover minute prices and notify the owner
-        id: audit
+          TRADEBO_SPOOL: ${{ runner.temp }}/windows
+        run: python scripts/etf_windows.py
+      - name: Publish both funds in one checkpoint
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
-          SYMBOL: ${{ matrix.symbol }}
-        run: python scripts/etf_sampling.py .forward-data --symbol "$SYMBOL"
-      - name: Replay recovered prices separately from live warnings
-        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SYMBOL: ${{ matrix.symbol }}
-        run: python scripts/etf_replay.py .forward-data --symbol "$SYMBOL" --publish
+          TRADEBO_SPOOL: ${{ runner.temp }}/windows
+        run: python scripts/etf_batch.py "Refresh paired ETF five-minute observations"
