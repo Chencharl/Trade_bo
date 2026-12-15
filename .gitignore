@@ -19,4 +19,5 @@ playwright-report/
 *.db-shm
 # Private, delayed SIP extracts and local opt-in marker
 TradeBo-SIP-*.json
+TradeBo-Tencent-*.json
 sip.enabled

@@ -3,16 +3,19 @@ import { readFileSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { validRevision, validSip, comparePrints } from '../src/lab/revisionData.ts'
+import { validRevision, validReference, comparePrints } from '../src/lab/revisionData.ts'
 import { plan, funds } from '../src/lab/sessionHealthData.ts'
 
 const day = process.argv[2]
 if (!plan.dates.includes(day)) throw Error('Choose a session in the fixed five-day study.')
-const path = join(
-  homedir(),
-  'Library/Application Support/TradeBo/minute-service/state/comparisons',
-  'TradeBo-SIP-' + day + '.json',
-)
+const file = (provider) =>
+  join(
+    homedir(),
+    'Library/Application Support/TradeBo/minute-service/state/comparisons',
+    'TradeBo-' + provider + '-' + day + '.json',
+  )
+const provider = existsSync(file('Tencent')) ? 'Tencent' : 'SIP'
+const path = file(provider)
 const commit = execFileSync('git', ['rev-parse', 'origin/forward-data'], {
   encoding: 'utf8',
 }).trim()
@@ -21,16 +24,16 @@ const v = JSON.parse(
 )
 if (!validRevision(v, day)) throw Error('Invalid public recheck.')
 const sip = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null
-if (sip && !validSip(sip, v))
+if (sip && !validReference(sip, v))
   throw Error('Private recheck does not match the published first readings.')
 const output = {
   day,
   commit,
-  sourceOrder: sip ? ['first', 'reread', 'sip'] : ['first', 'reread'],
+  sourceOrder: sip ? ['first', 'reread', provider] : ['first', 'reread'],
   through: v.through,
-  sipThrough: sip?.through ?? null,
+  referenceThrough: sip?.through ?? null,
   afterClose: v.afterClose,
-  sipAfterClose: sip?.afterClose ?? null,
+  referenceAfterClose: sip?.afterClose ?? null,
   funds: {},
 }
 const hm = (m) => new Date((570 + m) * 60000).toISOString().slice(11, 16)
@@ -43,6 +46,7 @@ for (const symbol of funds) {
     windows,
     bySource: paths.map((p, i) => ({
       differentPrices: paired && i ? p.prices : null,
+      gapsAtLeastOneCent: paired && i ? p.centGaps : null,
       changedJudgmentsET: scored && i ? p.changes.map(hm) : null,
       firstLowET: scored ? p.low.map(hm) : null,
       confirmedET: windows ? p.five.map(hm) : null,

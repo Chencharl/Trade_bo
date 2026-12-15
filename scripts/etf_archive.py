@@ -9,6 +9,7 @@ from pathlib import Path
 from etf_minute_forward import UTC, NY, MINUTE, calendar
 from etf_service import remote
 from etf_sip import collect
+from etf_tencent import collect as keyless
 from etf_store import Journal
 from etf_session_health import PLAN
 from etf_revisions import VERSION, complete
@@ -65,12 +66,17 @@ if __name__ == "__main__":
         journal = Journal(args.root / "quotes.sqlite")
         try:
             archive(journal, now)
-            try:
-                collect(args.root, journal, now)
-            except Exception:
-                # A vendor outage must not interrupt the primary or expose API errors.
+            failed = []
+            for name, task in (("Tencent", keyless), ("SIP", collect)):
+                try:
+                    task(args.root, journal, now)
+                except Exception:
+                    failed.append(name)
+            if failed:
                 raise SystemExit(
-                    "Private SIP check failed. Original receipts are unchanged. Retrying next archive cycle."
-                ) from None
+                    "Price check failed for "
+                    + ", ".join(failed)
+                    + ". Live records unchanged. Retry next archive cycle."
+                )
         finally:
             journal.close()

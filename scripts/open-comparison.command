@@ -4,12 +4,9 @@ set -eu
 cd "${0:A:h:h}"
 service="$HOME/Library/Application Support/TradeBo/minute-service"
 python="$service/venv/bin/python"
-if [[ ! -x "$python" || ! -f "$service/app/scripts/etf_sip.py" || ! -f dist/index.html ]]; then
+if [[ ! -x "$python" || ! -f "$service/app/scripts/etf_tencent.py" || ! -f dist/index.html ]]; then
   echo "Install the Mac collector and build Strategy Lab first. See docs/STRATEGY_FORWARD_MINUTE_ALERTS.md."
   exit 1
-fi
-if [[ ! -f "$service/state/sip.enabled" ]]; then
-  "$python" -I -c 'import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module("etf_sip", run_name="__main__")' "$service/app/scripts" --setup
 fi
 exec "$python" -B -E -s - <<'PY'
 import webbrowser

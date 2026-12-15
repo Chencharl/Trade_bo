@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 const plan = JSON.parse(readFileSync('research/etf-session-health.json', 'utf8'))
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/etf-sip/**', (route) => route.fulfill({ status: 404, body: '' }))
+  await page.route('**/api/etf-tencent/**', (route) => route.fulfill({ status: 404, body: '' }))
 })
 
 test('five session scorecard shows missing days, receipt delay, raw price coverage and finished days separately', async ({
@@ -254,6 +254,6 @@ test('independent source stays local, highlights changed confirmations, rejects 
   await expect(spy).toContainText('5 分钟预警时间不同')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await panel.getByRole('button', { name: '清除' }).click()
-  await expect(panel).toContainText('未载入 Alpaca SIP')
+  await expect(panel).toContainText('未载入腾讯行情')
   expect(leaks).toEqual([])
 })

@@ -102,19 +102,24 @@ export function revisionStats(f: Reread) {
 // An independent, delayed observation. Keep the forward and Yahoo reread contracts intact.
 export const sipVersion = 'etf-sip-check-1'
 
+export const tencentVersion = 'etf-tencent-check-1'
 export function validSip(r: Revision, original: Revision) {
+  return r?.version === sipVersion && validReference(r, original)
+}
+export function validReference(r: Revision, original: Revision) {
   try {
     if (
-      r.version !== sipVersion ||
+      ![sipVersion, tencentVersion].includes(r.version) ||
       !validRevision({ ...r, version: 'etf-revisions-1' }, original.day)
     )
       return false
     const cutoff = Math.min(Date.parse(r.through), Date.parse(original.through))
     const limit = (cutoff - Date.parse(original.openAt)) / minute
     return (
-      r.funds.SPY.digest === r.funds.VTI.digest &&
-      r.funds.SPY.retrieved === r.funds.VTI.retrieved &&
-      Date.parse(r.funds.SPY.retrieved) >= Date.parse(r.through) + 16 * minute &&
+      (r.version === tencentVersion ||
+        (r.funds.SPY.digest === r.funds.VTI.digest &&
+          r.funds.SPY.retrieved === r.funds.VTI.retrieved &&
+          Date.parse(r.funds.SPY.retrieved) >= Date.parse(r.through) + 16 * minute)) &&
       funds.every((symbol) => {
         const prefix = (f: Reread) =>
           f.rows.filter(([m]) => m <= limit).map(([m, p, , score]) => [m, p, score])
@@ -157,6 +162,7 @@ export function comparePrints(primary: Reread, sip?: Reread) {
       five,
       changes,
       prices: paired.filter((r) => r[1] !== r[i + 1]).length,
+      centGaps: paired.filter((r) => Math.abs(r[1]! - r[i + 1]!) >= 0.01 - 1e-10).length,
       maxScore: common.length
         ? Math.max(...common.map((r) => Math.abs(r[4]! - r[i + 4]!) * 100))
         : null,

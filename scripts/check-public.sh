@@ -5,7 +5,7 @@ mode=pages
 if [[ "${1:-}" == --traces ]]; then mode=traces; shift; fi
 target=${1:-dist}
 if [[ "$mode" == pages ]]; then test -s "$target/index.html"; else test -d "$target"; fi
-private_path=$(find "$target" \( -name '.env*' -o -name '.git' -o -name 'backend' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.py' -o -name 'TradeBo-SIP-*.json' -o -name 'sip.enabled' \) -print -quit)
+private_path=$(find "$target" \( -name '.env*' -o -name '.git' -o -name 'backend' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.py' -o -name 'TradeBo-SIP-*.json' -o -name 'TradeBo-Tencent-*.json' -o -name 'sip.enabled' \) -print -quit)
 if [[ -n "$private_path" ]]; then echo "Private file in public output"; exit 1; fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

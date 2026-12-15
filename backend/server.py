@@ -88,20 +88,21 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path)
         if path.path.startswith("/api/") and not self.local_api_request():
             return self._json(403, {"error": "Local requests only."})
-        if path.path.startswith("/api/etf-sip/"):
-            day = path.path.removeprefix("/api/etf-sip/")
+        if path.path.startswith(("/api/etf-sip/", "/api/etf-tencent/")):
+            source = "Tencent" if path.path.startswith("/api/etf-tencent/") else "SIP"
+            day = path.path.split("/", 3)[-1]
             if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
                 return self._json(400, {"error": "Invalid session."})
-            target = COMPARISONS / ("TradeBo-SIP-" + day + ".json")
+            target = COMPARISONS / ("TradeBo-" + source + "-" + day + ".json")
             try:
                 if not target.is_symlink() and target.stat().st_size <= 200000:
                     report = json.loads(target.read_bytes())
-                    if (isinstance(report, dict) and report.get("version") == "etf-sip-check-1"
+                    if (isinstance(report, dict) and report.get("version") == "etf-" + source.lower() + "-check-1"
                             and report.get("day") == day):
                         return self._json(200, report)
             except (OSError, ValueError):
                 pass
-            return self._json(404, {"error": "No private SIP report."})
+            return self._json(404, {"error": "No private report."})
         if path.path == "/api/dashboard":
             try:
                 mode = parse_qs(path.query).get("mode", ["demo"])[0]

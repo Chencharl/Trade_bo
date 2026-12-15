@@ -16,10 +16,12 @@ export default function Prints({
   v,
   s,
   sip,
+  provider,
   t,
 }: {
   v: Revision
   s: SymbolName
+  provider: string
   sip?: Revision
   t: Text
 }) {
@@ -30,7 +32,7 @@ export default function Prints({
   const differingStarts = paths.some((p) => JSON.stringify(p.low) !== JSON.stringify(paths[0].low))
   const minute = (i: number) => hm(new Date(Date.parse(v.openAt) + i * 60000).toISOString())
   const focus = rows.find((r) => r[0] === selected) ?? data.focus
-  const labels = [t('First read', '实时首价'), t('Recheck', '事后复查'), 'Alpaca SIP']
+  const labels = [t('First read', '实时首价'), t('Recheck', '事后复查'), provider]
   const value = (r: Print, i: number) => (
     <>
       <span>{usd(r[i + 1])}</span>
@@ -117,9 +119,9 @@ export default function Prints({
             })}
           </tr>
           <tr>
-            <th scope="row">{t('Changed prices¹', '价格不同¹')}</th>
+            <th scope="row">{t('Gap ≥ 1¢¹', '价差 ≥ 1 美分¹')}</th>
             {labels.map((label, i) => (
-              <td key={label}>{i && paths[i] && data.paired ? paths[i].prices : '—'}</td>
+              <td key={label}>{i && paths[i] && data.paired ? paths[i].centGaps : '—'}</td>
             ))}
           </tr>
           <tr>
@@ -176,7 +178,8 @@ export default function Prints({
       )}
       {sip && rows.some((r) => r[3] === null) && (
         <small>
-          {t('No SIP match', '缺 SIP 匹配')} · {rows.filter((r) => r[3] === null).length}
+          {t('No match', '缺匹配价') + ' · ' + provider} ·{' '}
+          {rows.filter((r) => r[3] === null).length}
         </small>
       )}
       <details>
