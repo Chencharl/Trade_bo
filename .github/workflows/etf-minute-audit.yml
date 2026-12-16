@@ -60,6 +60,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TRADEBO_SPOOL: ${{ runner.temp }}/reviews
         run: python scripts/etf_revisions.py .forward-data --publish
+      - name: Review score ranges against confirmations and official closes
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRADEBO_SPOOL: ${{ runner.temp }}/reviews
+        run: python scripts/etf_band_review.py .forward-data --publish
       - name: Publish coverage and price checks together
         if: ${{ !cancelled() }}
         env:

@@ -457,6 +457,25 @@ export default function SpyDailyPage({
       })
     return () => c.abort()
   }, [attempt, forward, paired, launch, reviews, stress, observed, minute, price])
+  // Keep study links above the variable-height live feed on the landing page.
+  const landing = latest && !reviews
+  const library = (
+    <nav className="spy-library" aria-label={t('Historical studies', '历史研究')}>
+      <h2>{t('Historical studies', '历史研究')}</h2>
+      {[
+        ['#lab-timing-test', t('Timing vs chance', '择时与随机对照')],
+        ['#lab-exposure', t('Stock exposure & timing', '股票仓位与择时')],
+        ['#lab-full-history', t('Full-history study', '八策略全历史')],
+        ['#lab-reversal-filters', t('Reversal filter study', '反转过滤研究')],
+        ['#lab-history-2008', t('2008 financial crisis', '2008 年金融危机')],
+        ['#lab-history-2020', t('2020 COVID-19 sell-off', '2020 年疫情暴跌')],
+      ].map(([href, name]) => (
+        <a key={href} href={href}>
+          {name}
+        </a>
+      ))}
+    </nav>
+  )
   return (
     <div className="atlas-app lab-app" lang={zh ? 'zh-CN' : 'en'}>
       <LabHeader />
@@ -507,7 +526,8 @@ export default function SpyDailyPage({
             {zh ? 'English' : '中文'}
           </button>
         </div>
-        {latest && !reviews && <OpeningMonitor t={t} showCoverage={false} />}
+        {landing && library}
+        {landing && <OpeningMonitor t={t} showCoverage={false} />}
         {latest && <LatestPositions t={t} />}
         {price ? (
           <PriceStress t={t} />
@@ -535,21 +555,7 @@ export default function SpyDailyPage({
         ) : (
           <p role="status">{t('Loading SPY results…', '正在加载 SPY 回测…')}</p>
         )}
-        <nav className="spy-library" aria-label={t('Historical studies', '历史研究')}>
-          <h2>{t('Historical studies', '历史研究')}</h2>
-          {[
-            ['#lab-timing-test', t('Timing vs chance', '择时与随机对照')],
-            ['#lab-exposure', t('Stock exposure & timing', '股票仓位与择时')],
-            ['#lab-full-history', t('Full-history study', '八策略全历史')],
-            ['#lab-reversal-filters', t('Reversal filter study', '反转过滤研究')],
-            ['#lab-history-2008', t('2008 financial crisis', '2008 年金融危机')],
-            ['#lab-history-2020', t('2020 COVID-19 sell-off', '2020 年疫情暴跌')],
-          ].map(([href, name]) => (
-            <a key={href} href={href}>
-              {name}
-            </a>
-          ))}
-        </nav>
+        {!landing && library}
       </main>
     </div>
   )

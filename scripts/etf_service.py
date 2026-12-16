@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import etf_minute_forward as fw
+import etf_bands as bands
 from etf_minute_forward import MINUTE, NY, UTC, SYMBOLS
 from etf_store import BATCH, Journal, validate
 from etf_stress import encoded
@@ -73,6 +74,9 @@ def checkpoint(public, direct, now, role, flush=False):
     if sealed >= end:
         return public
     result = copy.deepcopy(public)
+    if "calibration" in direct and "calibration" not in public:
+        result["calibration"] = direct["calibration"]
+    same = result.get("calibration") == direct.get("calibration")
     limit = min(now.replace(second=0, microsecond=0), end)
     # A slot is irrevocable once closed in a checkpoint. The live receipt,
     # not the time of publication, must meet the <60 second requirement.
@@ -95,6 +99,8 @@ def checkpoint(public, direct, now, role, flush=False):
                 if k == "bars" and dt(p["at"]) < dt(f["seen"]):
                     continue
                 f.setdefault(k, []).append(p)
+                if same and k == "bars" and p["at"] in mine.get("ranges", {}):
+                    f.setdefault("ranges", {})[p["at"]] = mine["ranges"][p["at"]]
         for k in ("priceOnly", "bars"):
             if k in f:
                 f[k].sort(key=lambda p: p["at"])
@@ -129,6 +135,8 @@ def checkpoint(public, direct, now, role, flush=False):
         for k in ("priceOnly", "bars"):
             if k in f:
                 f[k] = [p for p in f[k] if dt(p["at"]) <= cutoff]
+        if "ranges" in f:
+            f["ranges"] = {at: v for at, v in f["ranges"].items() if dt(at) <= cutoff}
     # Keep a source history for the handover day. Already published ticks
     # predate this protocol and retain their original observation timestamps.
     prior = max(
@@ -272,6 +280,15 @@ def ensure_backup(now):
         print("Backup check deferred", flush=True)
 
 
+def load_profile(root, role, opening):
+    path = root / bands.FILE
+    raw = (
+        path.read_bytes() if role == "backup" and path.is_file() else remote(bands.FILE)
+    )
+    if raw:
+        return bands.profile(json.loads(raw), opening)
+
+
 def serve(root, role, db, now=None):
     now = now or datetime.now(UTC)
     local = now.astimezone(NY)
@@ -297,13 +314,26 @@ def serve(root, role, db, now=None):
     bases = dict.fromkeys(SYMBOLS)
     publisher = Publisher(root, role, db)
     opening = start + 20 * MINUTE
-    dispatch = sync = None
+    dispatch = sync = calibration = None
+    check_at = now
     # The network clock and checkpoint publisher are independent. Slow
     # publication must not block the next minute's acquisition.
     with ThreadPoolExecutor(max_workers=4) as pool:
         if role == "primary":
             pool.submit(ensure_backup, now)
         while (now := datetime.now(UTC)) < stop:
+            if day > bands.DATES[0] and "calibration" not in book and role != "shadow":
+                if calibration and calibration.done():
+                    try:
+                        sample = calibration.result()
+                        if sample:
+                            book["calibration"] = sample
+                    except Exception as exc:
+                        print("Price band retry", type(exc).__name__, flush=True)
+                    calibration = None
+                if not calibration and now >= check_at and "calibration" not in book:
+                    calibration = pool.submit(load_profile, root, role, book["openAt"])
+                    check_at = now + bands.MINUTE
             if now >= start:
                 if (
                     role != "shadow"
@@ -314,6 +344,7 @@ def serve(root, role, db, now=None):
                 ):
                     dispatch = pool.submit(fw.request_open, now)
                     opening = now + 4 * MINUTE
+                previous = {s: len(book["funds"][s]["bars"]) for s in SYMBOLS}
                 tasks = {
                     s: pool.submit(
                         fw.capture, s, day, book["funds"][s], (start, end), bases[s]
@@ -323,6 +354,8 @@ def serve(root, role, db, now=None):
                 for s, task in tasks.items():
                     try:
                         bases[s] = task.result()
+                        if len(book["funds"][s]["bars"]) > previous[s]:
+                            bands.capture(book, s, bases[s])
                     except Exception as exc:
                         print(s, "retry", type(exc).__name__, flush=True)
                 now = datetime.now(UTC)

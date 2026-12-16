@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import re
+import sqlite3
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
@@ -43,6 +45,35 @@ def _board(mode: str, model: dict | None = None, symbols: list[str] | None = Non
                                   for order in PAPER_ORDERS if order["mode"] == mode]
     board["symbols"] = [asset["symbol"] for asset in assets]
     return board
+
+
+def local_bands(day: str) -> dict | None:
+    """Read only the most recent score and its calibration. Never serve the journal."""
+    path = COMPARISONS.parent / "quotes.sqlite"
+    if not path.is_file() or path.is_symlink():
+        return None
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)) as db:
+        row = db.execute(
+            "SELECT body FROM snapshots WHERE stream='direct' AND day=?", (day,)
+        ).fetchone()
+    if not row:
+        return None
+    book = json.loads(row[0])
+    if book["day"] != day or book["finished"]:
+        return None
+    cal = book.get("calibration", {})
+    funds = {}
+    for symbol in ("SPY", "VTI"):
+        fund = book["funds"][symbol]
+        if not fund["bars"]:
+            continue
+        last = fund["bars"][-1]
+        profile = cal.get("funds", {}).get(symbol)
+        funds[symbol] = dict(
+            at=last["at"], score=last["score"], pair=fund.get("ranges", {}).get(last["at"]),
+            profile={k: profile[k] for k in ("dates", "radius", "count", "matched")} if profile else None,
+        )
+    return dict(day=day, modelHash=book["modelHash"], version=cal.get("version"), funds=funds)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -88,6 +119,17 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path)
         if path.path.startswith("/api/") and not self.local_api_request():
             return self._json(403, {"error": "Local requests only."})
+        if path.path.startswith("/api/etf-bands/"):
+            day = path.path.split("/", 3)[-1]
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+                return self._json(400, {"error": "Invalid session."})
+            try:
+                point = local_bands(day)
+                if point:
+                    return self._json(200, point)
+            except (OSError, ValueError, sqlite3.Error, TypeError, KeyError):
+                pass
+            return self._json(404, {"error": "No local reading."})
         if path.path.startswith(("/api/etf-sip/", "/api/etf-tencent/")):
             source = "Tencent" if path.path.startswith("/api/etf-tencent/") else "SIP"
             day = path.path.split("/", 3)[-1]

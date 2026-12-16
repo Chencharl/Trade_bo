@@ -628,3 +628,19 @@
     color: #294360;
   }
 }
+
+.spy-mast + .spy-library {
+  margin: 0;
+  padding: 0.65rem 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--lab-line);
+}
+.spy-mast + .spy-library h2 {
+  width: auto;
+  margin: 0;
+  font:
+    600 0.875rem 'DM Sans',
+    sans-serif;
+}

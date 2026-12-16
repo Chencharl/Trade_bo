@@ -12,7 +12,7 @@ from pathlib import Path
 from spy_forward_ops import REPO, gh
 
 FILES = re.compile(
-    r"(?:intraday-(?:spy|vti)|(?:intraday|sampling|replay)/(?:spy|vti)/\d{4}-\d\d-\d\d|session-health|(?:revisions|minute-coverage)/\d{4}-\d\d-\d\d)\.json"
+    r"(?:intraday-(?:spy|vti)|(?:intraday|sampling|replay)/(?:spy|vti)/\d{4}-\d\d-\d\d|session-health|signal-bands|(?:revisions|minute-coverage)/\d{4}-\d\d-\d\d)\.json"
 )
 MUTATION = """mutation($input:CreateCommitOnBranchInput!){
   createCommitOnBranch(input:$input){commit{oid}}

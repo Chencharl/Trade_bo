@@ -270,6 +270,7 @@ export default function OpeningMonitor({
   const [choice, choose] = useState(() => new URLSearchParams(location.search).get('session') || '')
   const today = time(new Date().toISOString()).slice(0, 10)
   const day = choice || dates.find((d) => d >= today) || dates.at(-1) || ''
+  const overview = showCoverage && <SessionHealth t={t} day={day} choose={choose} />
   const lastWithOpen = dates
     .filter((d) => d < day && (spy.data?.days[d]?.opening || vti.data?.days[d]?.opening))
     .at(-1)
@@ -316,21 +317,24 @@ export default function OpeningMonitor({
           </button>
         )}
       </p>
-      {showCoverage && <SessionHealth t={t} day={day} choose={choose} />}
       {day >= warningStart && /^\d{4}-\d{2}-\d{2}$/.test(day) ? (
         <ForwardWarnings
+          overview={overview}
           key={day}
           day={day}
           t={t}
           sessions={{ SPY: spy.data?.days[day], VTI: vti.data?.days[day] }}
         />
       ) : (
-        <p>
-          <a href={'?session=' + warningStart + '#lab-open'}>
-            {t('Forward alerts · immediate vs 5 minutes', '前向预警 · 立即与满 5 分钟')} ·{' '}
-            {warningStart} ↗
-          </a>
-        </p>
+        <>
+          {overview}
+          <p>
+            <a href={'?session=' + warningStart + '#lab-open'}>
+              {t('Forward alerts · immediate vs 5 minutes', '前向预警 · 立即与满 5 分钟')} ·{' '}
+              {warningStart} ↗
+            </a>
+          </p>
+        </>
       )}
       <nav className="minute-links" aria-label={t('Minute replay dates', '分钟回放日期')}>
         <a href="#lab-minute">{t('Compare all minute warnings', '比较全样本分钟预警')}</a>

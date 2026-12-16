@@ -13,7 +13,7 @@ import webbrowser
 from backend.server import Handler, ThreadingHTTPServer
 
 with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
-    url = f"http://127.0.0.1:{server.server_port}/#lab-open"
+    url = f"http://127.0.0.1:{server.server_port}/?local=1#lab-open"
     print("Private Strategy Lab", url, flush=True)
     print("Press Control-C to close the viewer. Background collection continues.")
     webbrowser.open(url)

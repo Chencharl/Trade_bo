@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import ScoreBands from './ScoreBands'
+import { start, type Profile, type Pair } from './scoreBandData'
 import MinuteCoverage from './CoveragePanel'
 import { validAudit, rankAudit, type Audit } from './minuteCoverage'
 import type { OpenDay } from './openingMonitorData'
@@ -33,8 +36,15 @@ type Episode = {
   recovery: Bar | null
   end: 'open' | 'gap' | 'recovered' | 'bell'
 }
-type Fund = { receipt: string | null; seen: string | null; bars: Bar[]; episodes: Episode[] }
-type Book = {
+type Fund = {
+  ranges?: Record<string, Pair>
+  receipt: string | null
+  seen: string | null
+  bars: Bar[]
+  episodes: Episode[]
+}
+export type Book = {
+  calibration?: { version: string; funds: Partial<Record<SymbolName, Profile>> }
   version: string
   modelHash: string
   day: string
@@ -357,7 +367,9 @@ export default function ForwardWarnings({
   day,
   t,
   sessions,
+  overview,
 }: {
+  overview?: ReactNode
   day: string
   t: Text
   sessions: Record<SymbolName, OpenDay | undefined>
@@ -403,64 +415,68 @@ export default function ForwardWarnings({
         }
       : null)
   return (
-    <section className="fw-study" aria-label={t('Forward minute warnings', '分钟前向预警')}>
-      <h2>{t('Immediate vs 5-minute warnings', '立即提醒与 5 分钟确认')}</h2>
-      <p>
-        {day} ET ·{' '}
-        {t(
-          'Six consecutive low minute closes span five minutes. A missing minute restarts the clock.',
-          '连续六个低于 50% 的分钟收盘点才满五分钟。缺一分钟，重新计时。',
-        )}
-      </p>
-      {view ? (
-        <>
-          <p className="fw-note">
-            {t(
-              'Coverage starts at the official opening receipt. Delay runs from minute close to collection. Replays never count toward live alerts.',
-              '覆盖率从正式开盘回执起算。延迟指分钟收盘到采集的时间。补采仅供回放，不计入实时覆盖率或预警。',
-            )}
-          </p>
-          <div className="fw-pair">
-            {symbols.map((s) => (
-              <Card
-                key={s}
-                b={view}
-                audit={audit.data ?? undefined}
-                official={sessions[s]?.opening?.recordedAt}
-                now={now}
-                s={s}
-                check={checks.data?.funds[s][day]}
-                error={checks.error}
-                t={t}
-              />
-            ))}
-          </div>
-          <small>
-            {view.finished
-              ? t('Session ended', '本次交易已收盘')
-              : t('Forward collection', '前向采集')}
-            {view.through
-              ? ' · ' + t('Coverage checked through', '采样覆盖已核至') + ' ' + sec(view.through)
-              : ''}
-          </small>
-        </>
-      ) : !book.error ? (
-        <p>{t('Loading session record…', '正在读取本次交易记录…')}</p>
-      ) : null}
-      {book.error && (
+    <>
+      {day >= start && <ScoreBands day={day} t={t} book={book.data} now={now} />}
+      {overview}
+      <section className="fw-study" aria-label={t('Forward minute warnings', '分钟前向预警')}>
+        <h2>{t('Immediate vs 5-minute warnings', '立即提醒与 5 分钟确认')}</h2>
         <p>
-          {t('Session record unavailable.', '交易日记录暂不可用。')}{' '}
-          <button onClick={book.retry}>{t('Retry', '重试')}</button>
+          {day} ET ·{' '}
+          {t(
+            'Six consecutive low minute closes span five minutes. A missing minute restarts the clock.',
+            '连续六个低于 50% 的分钟收盘点才满五分钟。缺一分钟，重新计时。',
+          )}
         </p>
-      )}
-      {audit.error && (
-        <button onClick={audit.retry}>{t('Reload replay receipts', '重载补采回执')}</button>
-      )}
-      {checks.error && (
-        <button onClick={checks.retry}>
-          {t('Reload closing and opening receipts', '重载收盘及开盘回执')}
-        </button>
-      )}
-    </section>
+        {view ? (
+          <>
+            <p className="fw-note">
+              {t(
+                'Coverage starts at the official opening receipt. Delay runs from minute close to collection. Replays never count toward live alerts.',
+                '覆盖率从正式开盘回执起算。延迟指分钟收盘到采集的时间。补采仅供回放，不计入实时覆盖率或预警。',
+              )}
+            </p>
+            <div className="fw-pair">
+              {symbols.map((s) => (
+                <Card
+                  key={s}
+                  b={view}
+                  audit={audit.data ?? undefined}
+                  official={sessions[s]?.opening?.recordedAt}
+                  now={now}
+                  s={s}
+                  check={checks.data?.funds[s][day]}
+                  error={checks.error}
+                  t={t}
+                />
+              ))}
+            </div>
+            <small>
+              {view.finished
+                ? t('Session ended', '本次交易已收盘')
+                : t('Forward collection', '前向采集')}
+              {view.through
+                ? ' · ' + t('Coverage checked through', '采样覆盖已核至') + ' ' + sec(view.through)
+                : ''}
+            </small>
+          </>
+        ) : !book.error ? (
+          <p>{t('Loading session record…', '正在读取本次交易记录…')}</p>
+        ) : null}
+        {book.error && (
+          <p>
+            {t('Session record unavailable.', '交易日记录暂不可用。')}{' '}
+            <button onClick={book.retry}>{t('Retry', '重试')}</button>
+          </p>
+        )}
+        {audit.error && (
+          <button onClick={audit.retry}>{t('Reload replay receipts', '重载补采回执')}</button>
+        )}
+        {checks.error && (
+          <button onClick={checks.retry}>
+            {t('Reload closing and opening receipts', '重载收盘及开盘回执')}
+          </button>
+        )}
+      </section>
+    </>
   )
 }

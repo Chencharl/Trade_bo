@@ -220,6 +220,8 @@ def save(directory, book):
 
 
 def pending(book):
+    from etf_bands import pending as band_notices
+
     for s, f in book["funds"].items():
         for e in f["episodes"]:
             for rule, point in (("immediate", e["first"]), ("5 min", e["five"])):
@@ -239,6 +241,8 @@ def pending(book):
                     f"[Session and receipts](https://chencharl.github.io/Trade_bo/?session={book['day']}#lab-open)"
                 )
                 yield key, title, body
+
+    yield from band_notices(book)
 
 
 def deliver(directory, book):

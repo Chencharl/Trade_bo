@@ -36,7 +36,22 @@ def validate(book):
         cursor = through
     if book.get("batches") and cursor != stamp(book["sealedThrough"]):
         raise ValueError("Inconsistent checkpoint boundary")
-    for fund in book["funds"].values():
+    for symbol, fund in book["funds"].items():
+        if fund.get("ranges"):
+            from etf_bands import VERSION
+
+            sample = book["calibration"]["funds"][symbol]
+            scores = {p["at"]: p["score"] for p in fund["bars"]}
+            if (
+                book["calibration"]["version"] != VERSION
+                or not sample["dates"]
+                or max(sample["dates"]) >= book["day"]
+                or any(
+                    at not in scores or not 0 <= low <= scores[at] <= high <= 1
+                    for at, (low, high) in fund["ranges"].items()
+                )
+            ):
+                raise ValueError("Invalid price band")
         if bool(fund["receipt"]) != bool(fund["seen"]) or (
             fund["seen"]
             and not (
@@ -108,6 +123,10 @@ class Journal:
         if previous == book:
             return
         if previous:
+            if "calibration" in previous and previous["calibration"] != book.get(
+                "calibration"
+            ):
+                raise ValueError("Changed band calibration")
             batches = previous.get("batches", [])
             if book.get("batches", [])[: len(batches)] != batches:
                 raise ValueError("Source history changed")
@@ -116,6 +135,11 @@ class Journal:
         with self.db:
             for symbol, fund in book["funds"].items():
                 old = previous["funds"][symbol] if previous else {}
+                if any(
+                    fund.get("ranges", {}).get(k) != v
+                    for k, v in old.get("ranges", {}).items()
+                ):
+                    raise ValueError("Changed score range")
                 if old.get("receipt") and (old["receipt"], old["seen"]) != (
                     fund["receipt"],
                     fund["seen"],
