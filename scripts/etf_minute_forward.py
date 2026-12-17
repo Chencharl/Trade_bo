@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from exchange_calendars import get_calendar
 
+import etf_closing as closing
 from etf_intraday import fetch_chart, model_at_open, prices
 from etf_signal_alerts import eastern
 from etf_stress import encoded
@@ -105,10 +106,29 @@ def append_bar(fund, session, received, sample, score, digest):
     )
 
 
-def live_bar(symbol, session, basis):
+def live_bar(symbol, session, basis, role="primary"):
+    started = datetime.now(UTC)
+    target = closing.floor(started)
+    if role in closing.SLOTS and closing.in_tail(target, session[1]):
+        hit = closing.collect(
+            symbol,
+            session,
+            role,
+            started,
+            fetch_chart,
+            prices,
+            lambda: datetime.now(UTC),
+        )
+        if not hit:
+            return None
+        received, (at, price), digest = hit
+        score = (
+            float(basis[1](np.array([price]))[0]) if basis and at < session[1] else None
+        )
+        return received, (at, price), score, digest
     chart, digest = fetch_chart(symbol)
     received = datetime.now(UTC)
-    if received >= session[1] + MINUTE:
+    if received >= min(target, session[1]) + MINUTE:
         return None
     # The 15:59–16:00 price is observable only after the bell. It cannot warn.
     quotes = prices(chart, symbol, (session[0], session[1] + MINUTE), received)
@@ -129,7 +149,7 @@ def live_bar(symbol, session, basis):
     return None
 
 
-def capture(symbol, day, fund, session, basis):
+def capture(symbol, day, fund, session, basis, role="primary"):
     now = datetime.now(UTC)
     # The price clock must run even if the opening ledger is late or unreachable.
     if basis is None and session[0] + 20 * MINUTE <= now < session[1]:
@@ -158,7 +178,7 @@ def capture(symbol, day, fund, session, basis):
         or any(rows and rows[-1]["at"] >= iso(minute) for rows in (only, fund["bars"]))
     ):
         return basis
-    sample = live_bar(symbol, session, basis)
+    sample = live_bar(symbol, session, basis, role)
     if sample:
         received, (at, price), score, digest = sample
         if (
@@ -329,6 +349,13 @@ def summarize(message):
 def check_progress(book, now, started, *, final=False):
     start, end = (datetime.fromisoformat(book[k]) for k in ("openAt", "closeAt"))
     failures = []
+    if final and now >= end + MINUTE:
+        for symbol, gaps in closing.missing(book).items():
+            if gaps:
+                failures.append(
+                    f"{symbol} missed closing minutes ET "
+                    + ", ".join(eastern(t) for t in gaps)
+                )
     for symbol, fund in book["funds"].items():
         bars = fund["bars"]
         if final:
@@ -370,6 +397,13 @@ def register_session(directory):
             break
         book = load(directory, day, cal)
         if not book["finished"]:
+            if "closingOffer" in book:
+                # Recover a handover interrupted after both collection windows closed.
+                from etf_service import checkpoint
+
+                book = checkpoint(book, initial(day, cal), now, "backup", flush=True)
+                if not book["finished"]:
+                    raise ValueError("Unfinished closing handover")
             advance(book, now)
             save(directory, book)
         if list(pending(book)):

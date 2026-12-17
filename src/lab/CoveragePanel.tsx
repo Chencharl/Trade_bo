@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import { time, type SymbolName } from './forwardLedger'
-import { measureCoverage, type Audit, type Window } from './minuteCoverage'
+import {
+  closingReceipts,
+  measureCoverage,
+  type PriceOnly,
+  type Audit,
+  type Window,
+} from './minuteCoverage'
 import type { Text } from './spyDaily'
 
 const clock = (at: string | number) => time(new Date(at).toISOString()).slice(11, 19)
@@ -20,7 +26,12 @@ export default function MinuteCoverage({
   session: Window
   s: SymbolName
   official?: string
-  f: { receipt: string | null; seen: string | null; bars: Parameters<typeof measureCoverage>[2] }
+  f: {
+    priceOnly?: PriceOnly[]
+    receipt: string | null
+    seen: string | null
+    bars: Parameters<typeof measureCoverage>[2]
+  }
   audit?: Audit
   now: number
   t: Text
@@ -47,12 +58,14 @@ export default function MinuteCoverage({
     gap: t('Blank', '仍缺'),
     before: t('Before receipt', '回执前'),
   }
+  const tail = closingReceipts(session, m.slots, f.priceOnly, a, now)
+  const statusLabels: Record<string, string> = { ...labels, waiting: t('Pending', '待确认') }
   const missedLabel = t('Missed minutes', '漏采分钟数')
   return (
     <div className="mc">
       {session.sealedThrough && session.batchMinutes === 5 && (
         <small>
-          {t('Published through ', '已发布至 ')}
+          {t('Window sealed through ', '已封存至 ')}
           {clock(session.sealedThrough)} ET · {t('5-minute batches', '每 5 分钟汇总')}
         </small>
       )}
@@ -121,6 +134,36 @@ export default function MinuteCoverage({
           </span>
         ))}
       </div>
+      {tail.length > 0 && (
+        <div className="mc-tail">
+          {tail.map((row, i) => (
+            <div key={row.at}>
+              <span>
+                {clock(row.at).slice(0, 5)}{' '}
+                {i === 0 ? t('Score', '评分') : t('Price only', '仅计价')}
+              </span>
+              <span>
+                {row.price === undefined ? '—' : '$' + row.price.toFixed(2)}
+                {row.score !== undefined && <strong> · {(row.score * 100).toFixed(2)}%</strong>}
+              </span>
+              <small className={row.status}>
+                {statusLabels[row.status]}
+                {row.received && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    {time(row.received).slice(
+                      time(row.received).slice(0, 10) === time(session.closeAt).slice(0, 10)
+                        ? 11
+                        : 5,
+                    )}
+                  </>
+                )}
+              </small>
+            </div>
+          ))}
+        </div>
+      )}
       <p className="fw-coverage">
         {receipt && (
           <>

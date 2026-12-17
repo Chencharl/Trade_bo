@@ -52,17 +52,25 @@ def live_session(cal, now):
     return (start, end) if start <= now < end else None
 
 
-def fetch_chart(symbol):
-    for host in ("query1", "query2"):
+def fetch_chart(symbol, *, host=None, window=None, timeout=6):
+    hosts = (host,) if host else ("query1", "query2")
+    if not set(hosts).issubset({"query1", "query2"}):
+        raise ValueError("Unexpected chart host")
+    query = (
+        "range=1d"
+        if not window
+        else f"period1={int(window[0].timestamp())}&period2={int(window[1].timestamp())}"
+    )
+    for host in hosts:
         try:
-            url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=1m&includePrePost=false"
-            raw = get(None, url, timeout=6)
+            url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{symbol}?{query}&interval=1m&includePrePost=false"
+            raw = get(None, url, timeout=timeout)
             return (
                 json.loads(raw)["chart"]["result"][0],
                 hashlib.sha256(raw).hexdigest(),
             )
         except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
-            if host == "query2":
+            if host == hosts[-1]:
                 raise
 
 

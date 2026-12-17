@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import ScoreBands from './ScoreBands'
 import { start, type Profile, type Pair } from './scoreBandData'
 import MinuteCoverage from './CoveragePanel'
-import { validAudit, rankAudit, type Audit } from './minuteCoverage'
+import { validAudit, rankAudit, type Audit, type PriceOnly } from './minuteCoverage'
 import type { OpenDay } from './openingMonitorData'
 import protocol from '../../research/etf-minute-forward.json'
 import { loadFundSnapshot, time, type SymbolName } from './forwardLedger'
@@ -37,6 +37,7 @@ type Episode = {
   end: 'open' | 'gap' | 'recovered' | 'bell'
 }
 type Fund = {
+  priceOnly?: PriceOnly[]
   ranges?: Record<string, Pair>
   receipt: string | null
   seen: string | null
@@ -286,7 +287,11 @@ function Card({
         <h3>{s}</h3>
         <span>
           {latest
-            ? t('Latest score', '最近分数') + ' ' + scoreText(latest.score) + ' · ' + sec(latest.at)
+            ? t('Last live score', '最近实时分数') +
+              ' ' +
+              scoreText(latest.score) +
+              ' · ' +
+              sec(latest.at)
             : t('No scored minutes', '暂无已评分分钟')}
         </span>
       </header>

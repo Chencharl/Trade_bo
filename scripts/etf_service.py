@@ -5,14 +5,16 @@ import base64
 import copy
 import json
 import os
+import re
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 import etf_minute_forward as fw
 import etf_bands as bands
+import etf_closing as closing
 from etf_minute_forward import MINUTE, NY, UTC, SYMBOLS
 from etf_store import BATCH, Journal, validate
 from etf_stress import encoded
@@ -73,7 +75,12 @@ def checkpoint(public, direct, now, role, flush=False):
     sealed = dt(public.get("sealedThrough") or public["through"] or public["openAt"])
     if sealed >= end:
         return public
+    if public.get("closingOffer") and dt(public["closingOffer"]["at"]) > now:
+        # The other writer posted while this reader was in flight.
+        return public
+    direct = closing.combine(public, direct, now)
     result = copy.deepcopy(public)
+    result.pop("closingOffer", None)
     if "calibration" in direct and "calibration" not in public:
         result["calibration"] = direct["calibration"]
     same = result.get("calibration") == direct.get("calibration")
@@ -171,6 +178,24 @@ def checkpoint(public, direct, now, role, flush=False):
     ):
         return public
     validate(result)
+    if closing.in_tail(cutoff, end) and any(
+        dt(t) <= cutoff for gaps in closing.missing(result).values() for t in gaps
+    ):
+        # A fast writer must not freeze another writer's timely tail out.
+        # The grace period exchanges existing receipts, never extends collection.
+        if now < end + MINUTE:
+            return public
+        if now < end + MINUTE + closing.GRACE:
+            if "closingOffer" in public:
+                # Both service roles have now contributed. Seal their union
+                # even if both missed the same minute.
+                return result if public["closingOffer"]["role"] != role else public
+            draft = copy.deepcopy(public)
+            draft.update(sealedThrough=iso(sealed), batchMinutes=BATCH)
+            if "calibration" in result:
+                draft["calibration"] = result["calibration"]
+            draft["closingOffer"] = closing.offer(result, sealed, role, now)
+            return draft
     return result
 
 
@@ -237,7 +262,9 @@ class Publisher:
                 name,
                 raw,
                 before,
-                f"ETF {day} through {fw.eastern(proposal['sealedThrough'])} · {self.role}",
+                f"Share timely closing receipts for {day} · {self.role}"
+                if "closingOffer" in proposal
+                else f"ETF {day} through {fw.eastern(proposal['sealedThrough'])} · {self.role}",
                 self.role == "primary",
             )
             self.db.checkpoint(proposal, "published")
@@ -289,6 +316,54 @@ def load_profile(root, role, opening):
         return bands.profile(json.loads(raw), opening)
 
 
+def failure_reason(error):
+    # Report the status of failed writes without relay of gh error messages.
+    if isinstance(error, subprocess.CalledProcessError) and isinstance(
+        error.stderr, str
+    ):
+        code = re.search(r"HTTP ([45][0-9]{2})\b", error.stderr)
+        if code:
+            return "HTTP " + code[1]
+    return type(error).__name__
+
+
+def finish(publisher, book, now):
+    """Re-read the winning prefix on a failed PUT, including the last PUT."""
+    end = dt(book["closeAt"])
+    for delay in (1, 3, 6, 0):
+        try:
+            publisher.sync(book, now, flush=True)
+        except (OSError, subprocess.SubprocessError) as exc:
+            # Never echo gh arguments, bodies or tokens to the runner log.
+            print("Closing checkpoint retry", failure_reason(exc), flush=True)
+        else:
+            remote_book = publisher.last or {}
+            if (
+                remote_book.get("finished")
+                and remote_book.get("sealedThrough") == book["closeAt"]
+            ):
+                return
+            if remote_book.get("closingOffer", {}).get("role") == publisher.role:
+                due = end + MINUTE + closing.GRACE
+                delay = max(
+                    delay,
+                    (due - now).total_seconds()
+                    + (3 if publisher.role == "backup" else 0),
+                )
+        if not delay:
+            break
+        time.sleep(delay)
+        now = datetime.now(UTC)
+    raise RuntimeError("Unable to verify final ETF checkpoint")
+
+
+def shift_end(now, end, role):
+    # Leave time for the final batch and handover inside the 270-minute job.
+    if role == "backup" and now + 245 * MINUTE < end - 10 * MINUTE:
+        return (now + 245 * MINUTE).replace(second=46, microsecond=0)
+    return end + MINUTE
+
+
 def serve(root, role, db, now=None):
     now = now or datetime.now(UTC)
     local = now.astimezone(NY)
@@ -308,9 +383,7 @@ def serve(root, role, db, now=None):
         fw.register_session(root)
     book = db.load(day) or fw.initial(day, cal)
     started = now
-    stop = end + MINUTE
-    if role == "backup" and now + 245 * MINUTE < end:
-        stop = (now + 245 * MINUTE).replace(second=46, microsecond=0)
+    stop = shift_end(now, end, role)
     bases = dict.fromkeys(SYMBOLS)
     publisher = Publisher(root, role, db)
     opening = start + 20 * MINUTE
@@ -347,7 +420,13 @@ def serve(root, role, db, now=None):
                 previous = {s: len(book["funds"][s]["bars"]) for s in SYMBOLS}
                 tasks = {
                     s: pool.submit(
-                        fw.capture, s, day, book["funds"][s], (start, end), bases[s]
+                        fw.capture,
+                        s,
+                        day,
+                        book["funds"][s],
+                        (start, end),
+                        bases[s],
+                        role,
                     )
                     for s in SYMBOLS
                 }
@@ -365,18 +444,16 @@ def serve(root, role, db, now=None):
                     try:
                         sync.result()
                     except Exception as exc:
-                        print("Checkpoint retry", type(exc).__name__, flush=True)
+                        print("Checkpoint retry", failure_reason(exc), flush=True)
                     sync = None
                 if not sync and tick_due(now, book, role, publisher.last):
                     sync = pool.submit(
                         sync_batch, root, role, copy.deepcopy(book), now, publisher
                     )
-                if role == "backup":
+                if role == "backup" and now < end - BATCH * MINUTE:
                     fw.check_progress(book, now, started)
             now = datetime.now(UTC)
-            wake = now.replace(second=0, microsecond=0) + timedelta(
-                seconds=next((s for s in (8, 24, 41, 53) if s > now.second), 68)
-            )
+            wake = closing.wake(now, end, role)
             if now < opening and any(not f["receipt"] for f in book["funds"].values()):
                 wake = min(wake, opening)
             time.sleep(max(0, (min(wake, stop) - now).total_seconds()))
@@ -384,8 +461,11 @@ def serve(root, role, db, now=None):
     fw.advance(book, now)
     db.checkpoint(book)
     if role != "shadow":
-        publisher.sync(book, now, flush=True)
-    if role == "backup":
+        if stop == end + MINUTE:
+            finish(publisher, book, now)
+        else:
+            publisher.sync(book, now, flush=True)
+    if role == "backup" or (role == "primary" and stop == end + MINUTE):
         fw.check_progress(publisher.last, now, started, final=True)
 
 

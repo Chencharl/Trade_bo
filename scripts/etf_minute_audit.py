@@ -2,10 +2,15 @@
 
 import argparse
 import json
+import math
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
+
+import etf_closing as closing
+from etf_bands import DATES
 
 from etf_minute_forward import (
     MINUTE,
@@ -81,11 +86,28 @@ def audit_fund(book, symbol, report, now, previous, fetch, clock):
         t: p for t, p in previous.get("recovered", {}).items() if t not in live
     }
     pending = [t for t in missing if t not in recovered]
+    # The bell is price-only. Its late receipt has a separate location and
+    # cannot inflate either live coverage or the number of recovered scores.
+    bell = previous.get("bellReplay")
+    need_bell = (
+        day >= DATES[0]
+        and book["finished"]
+        and now >= end + MINUTE
+        and not any(p["at"] == iso(end) for p in fund.get("priceOnly", []))
+    )
     error = None
-    if pending:
+    if pending or (need_bell and not bell):
         try:
             bars, digest = fetch(symbol, start, min(end, now), require_volume=True)
             received = iso(clock())
+            if need_bell and not bell and iso(end) in bars:
+                bell = dict(
+                    version=closing.VERSION,
+                    at=iso(end),
+                    price=bars[iso(end)],
+                    receivedAt=received,
+                    digest=digest,
+                )
             times = [t for t in pending if t in bars]
             if times:
                 scores = basis[1](np.array([bars[t] for t in times], dtype=float))
@@ -114,6 +136,19 @@ def audit_fund(book, symbol, report, now, previous, fetch, clock):
         overdue=overdue,
         stalled=stalled,
     )
+    if bell is not None:
+        if not (
+            need_bell
+            and set(bell) == {"at", "version", "receivedAt", "price", "digest"}
+            and bell["version"] == closing.VERSION
+            and bell["at"] == iso(end)
+            and datetime.fromisoformat(bell["receivedAt"]) >= end + MINUTE
+            and math.isfinite(bell["price"])
+            and bell["price"] > 0
+            and re.fullmatch("[a-f0-9]{64}", bell["digest"])
+        ):
+            raise ValueError("Invalid bell replay")
+        summary["bellReplay"] = bell
     if summary["timely"] < previous.get("timely", 0) or len(due) < previous.get(
         "expected", 0
     ):

@@ -148,7 +148,7 @@ class ForwardMinuteTests(unittest.TestCase):
         def sleep(seconds):
             now[0] += timedelta(seconds=seconds)
 
-        def chart(s):
+        def chart(s, **options):
             end = now[0].replace(second=0, microsecond=0)
             close = 101 if s == "SPY" and end.minute >= 57 else 99
             volume = 0 if s == "VTI" and end.minute == 53 else 100

@@ -221,3 +221,39 @@
   font-weight: 400;
   margin-top: 0.1rem;
 }
+.mc-tail {
+  font-size: 0.82rem;
+  color: #203b61;
+  container-type: inline-size;
+}
+.mc-tail > div {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1.7fr;
+  align-items: baseline;
+  gap: 0.18rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #dce4ef;
+}
+.mc-tail small {
+  text-align: right;
+}
+.mc-tail .live {
+  color: #265eb7;
+}
+.mc-tail .replay {
+  color: #855208;
+}
+.mc-tail .gap {
+  color: #b94238;
+}
+@container (max-width: 27rem) {
+  .mc-tail > div {
+    grid-template-columns: auto 1fr;
+  }
+  .mc-tail span + span {
+    text-align: right;
+  }
+  .mc-tail small {
+    grid-column: 1 / -1;
+  }
+}

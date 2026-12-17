@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import protocol from '../research/etf-minute-forward.json'
-import { measureCoverage, validAudit } from '../src/lab/minuteCoverage'
+import { closingReceipts, measureCoverage, validAudit } from '../src/lab/minuteCoverage'
 
 const openAt = '2026-12-10T14:30:00Z'
 const at = (minute: number, sec = 0) => Date.parse(openAt) + minute * 60000 + sec * 1000
@@ -78,5 +78,67 @@ test('a different model, wrong receipt or early backfill is refused', () => {
       },
       protocol.start,
     ),
+  )
+})
+
+test('the bell has no score and late prices never improve live coverage', () => {
+  const window = { ...session, sealedThrough: stamp(390), batchMinutes: 5 }
+  const bellReplay = {
+    version: 'etf-closing-1',
+    price: 53,
+    receivedAt: stamp(392),
+    digest: 'e'.repeat(64),
+    at: stamp(390),
+  }
+  const f = {
+    ...audit,
+    bellReplay,
+    recovered: { [stamp(389)]: { ...recovered, receivedAt: stamp(392) } },
+  }
+  const record = {
+    ...session,
+    modelHash: protocol.modelHash,
+    version: 'etf-minute-coverage-1',
+    day: protocol.start,
+    funds: { SPY: f, VTI: f },
+  }
+  assert.ok(validAudit(record, protocol.start))
+  for (const override of [
+    { score: 0.1 },
+    { receivedAt: stamp(390, 59) },
+    { at: stamp(389) },
+    { version: 'earlier' },
+    { price: 0 },
+  ]) {
+    assert.ok(
+      !validAudit(
+        {
+          ...record,
+          funds: { ...record.funds, SPY: { ...f, bellReplay: { ...bellReplay, ...override } } },
+        },
+        protocol.start,
+      ),
+    )
+  }
+  const m = measureCoverage(window, receipt, [], f, at(395))
+  assert.deepEqual([m.count, m.recovered], [0, 1])
+  const tail = closingReceipts(window, m.slots, undefined, f, at(395))
+  assert.deepEqual(
+    tail.map((p) => [p.status, p.score, p.price]),
+    [
+      ['replay', 0.4, 50],
+      ['replay', undefined, 53],
+    ],
+  )
+  const live = { at: stamp(390), observedAt: stamp(390, 59), price: 55, digest: bellReplay.digest }
+  assert.equal(closingReceipts(window, m.slots, [live], f, at(395))[1].price, 55)
+  assert.equal(
+    closingReceipts(window, m.slots, [{ ...live, observedAt: stamp(391) }], undefined, at(395))[1]
+      .status,
+    'gap',
+  )
+  assert.equal(
+    closingReceipts(window, m.slots, undefined, undefined, at(390, 59))[1].status,
+    'waiting',
   )
 })

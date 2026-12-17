@@ -157,7 +157,7 @@ class FullSessionTest(unittest.TestCase):
             def now(cls, tz):
                 return now[0]
 
-        def feed(s):
+        def feed(s, **options):
             end = now[0].replace(second=0)
             return (
                 dict(
