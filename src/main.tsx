@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import Atlas from './atlas/Atlas'
 
+const OptionsPage = lazy(() => import('./options/OptionsPage'))
 const ResearchDesk = lazy(() => import('./App'))
 const TimingTestPage = lazy(() => import('./lab/TimingTestPage'))
 const ExposureStudyPage = lazy(() => import('./lab/ExposureStudyPage'))
@@ -15,6 +16,7 @@ const currentRoute = () =>
   ['#lab-spy-daily', '#lab-spy-costs'].includes(window.location.hash)
     ? 'daily'
     : window.location.hash === '#lab' ||
+        window.location.hash === '#lab-options' ||
         window.location.hash === '#lab-open' ||
         window.location.hash === '#lab-price' ||
         window.location.hash === '#lab-minute' ||
@@ -111,6 +113,11 @@ function Root() {
   const historical = route.startsWith('#lab-history-')
   return (
     <>
+      {route === '#lab-options' && (
+        <Suspense fallback={<p>正在加载期权观察…</p>}>
+          <OptionsPage />
+        </Suspense>
+      )}
       {(route === 'daily' ||
         route === '#lab' ||
         route === '#lab-open' ||

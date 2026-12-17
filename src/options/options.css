@@ -1,0 +1,512 @@
+.op {
+  --paper: #f2f5fa;
+  --muted: #526680;
+  font-variant-numeric: tabular-nums;
+}
+.op > header {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.op > header > div,
+.op main {
+  width: min(1240px, 94%);
+  margin: auto;
+}
+.op > header > div,
+.op nav,
+.op-flex,
+.op-btns,
+.op-name,
+.op-heading,
+.op-time,
+.op-aside-title,
+.op-toast,
+.op-facts,
+.op-ohlc,
+.op .op-logo,
+.op nav a,
+.op h2,
+.op-method summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.op > header > div,
+.op-flex,
+.op-heading,
+.op-aside-title,
+.op-toast,
+.op-facts {
+  justify-content: space-between;
+}
+.op > header > div {
+  height: 68px;
+}
+.op nav a {
+  gap: 4px;
+  font-weight: 600;
+}
+.op .op-logo {
+  font:
+    600 24px 'Space Grotesk',
+    sans-serif;
+  letter-spacing: -1px;
+  gap: 10px;
+}
+.op-logo svg {
+  color: var(--blue);
+}
+.op-logo span {
+  color: #9cacc3;
+}
+.op button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  background: white;
+  color: #324f74;
+  border: 1px solid #cbd7e7;
+  border-radius: 6px;
+}
+.op button:hover {
+  background: #f2f6ff;
+  border-color: #879dc7;
+}
+.op :focus-visible {
+  outline: 3px solid #456bdf;
+  outline-offset: 2px;
+}
+.op .op-heading {
+  padding: 26px 0 20px;
+}
+.op h1,
+.op h2,
+.op p {
+  margin: 0;
+}
+.op h1 {
+  font-size: clamp(23px, 2.4vw, 33px);
+  letter-spacing: -0.8px;
+}
+.op h2 {
+  font-size: 19px;
+  letter-spacing: -0.25px;
+}
+.op p,
+.op small,
+.op-aside-title span,
+.op-time,
+.op-foot,
+.op-facts,
+.op-ohlc {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.op .op-heading p {
+  margin-top: 3px;
+}
+.op-layout {
+  display: grid;
+  grid-template-columns: minmax(298px, 30%) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.op aside,
+.op-detail,
+.op-inbox,
+.op-load,
+.op-method {
+  background: white;
+  border: 1px solid #d6e0ec;
+  border-radius: 10px;
+  min-width: 0;
+}
+.op aside {
+  overflow: hidden;
+}
+.op-aside-title {
+  padding: 16px 18px;
+}
+.op-aside-title b {
+  font-size: 16px;
+}
+.op-aside-title span,
+.op small,
+.op-foot {
+  font-size: 12px;
+}
+.op .op-tickers button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr 65px 1.25fr;
+  border-radius: 0;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-top: 1px solid #e8edf4;
+  text-align: left;
+  padding: 12px 16px;
+  line-height: 1.4;
+  gap: 6px;
+}
+.op .op-tickers button:focus-visible {
+  outline-offset: -3px;
+}
+.op .op-tickers button[aria-pressed='true'] {
+  background: #edf3ff;
+  border-left-color: #4163dc;
+}
+.op-tickers span:last-child {
+  text-align: right;
+}
+.op-tickers b {
+  font-size: 16px;
+  color: var(--ink);
+}
+.op-tickers strong {
+  font:
+    500 14px 'IBM Plex Mono',
+    monospace;
+}
+.op-tickers small {
+  display: block;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.op .up {
+  color: #147566;
+}
+.op .down {
+  color: #ad442d;
+}
+.op-foot {
+  border-top: 1px solid var(--line);
+  padding: 15px 18px;
+}
+.op-detail,
+.op-inbox,
+.op-load {
+  padding: 23px 26px;
+}
+.op .op-name h2 {
+  font:
+    600 28px 'Space Grotesk',
+    sans-serif;
+}
+.op-name b {
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+.op-name span {
+  color: var(--muted);
+}
+.op button[aria-pressed='true']:not(.op-tickers button) {
+  background: #edf3ff;
+  color: #2e54b4;
+  border-color: #bbcdf0;
+}
+.op .op-meta {
+  font-size: 12px;
+  margin: 3px 0 15px;
+}
+.op-thesis,
+.op-watch,
+.op-toast,
+.op-edit {
+  background: #eef4fe;
+  border-left: 3px solid #4266c9;
+  border-radius: 3px;
+  padding: 12px 15px;
+}
+.op-thesis strong,
+.op-watch strong {
+  font-size: 16px;
+  display: block;
+  line-height: 1.5;
+}
+.op-thesis span {
+  display: block;
+  font-size: 13px;
+  color: #3b5677;
+  margin-top: 4px;
+}
+.op-thesis.review {
+  background: #e8f6f1;
+  border-color: #198474;
+}
+.op-thesis.chase,
+.op .op-warn,
+.op .op-toast {
+  background: #fff2e6;
+  color: #873b26;
+  border-color: #bc6938;
+}
+.op .op-warn,
+.op .op-toast {
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+.op-chart svg {
+  display: block;
+  width: 100%;
+  font:
+    12px 'IBM Plex Mono',
+    monospace;
+  touch-action: pan-y;
+}
+.op .op-ohlc,
+.op-facts {
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.op-ohlc {
+  padding: 15px 0 4px;
+}
+.op-facts {
+  padding: 0 0 14px;
+}
+.op-levels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: #f5f8fc;
+  padding: 13px 0;
+  border-radius: 6px;
+}
+.op-levels div {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 15px;
+  overflow-wrap: anywhere;
+}
+.op-levels div + div {
+  border-left: 1px solid #dce3ed;
+}
+.op-levels b {
+  display: block;
+  color: #21385a;
+  font:
+    600 clamp(15px, 1.6vw, 21px) 'DM Sans',
+    sans-serif;
+  margin-top: 3px;
+}
+.op .op-explain,
+.op-contract p,
+.op-inbox p,
+.op-watch p,
+.op-method p {
+  margin-top: 9px;
+}
+.op-contract {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 18px;
+}
+.op-switch {
+  display: flex;
+}
+.op-switch button {
+  min-width: 62px;
+  border-radius: 5px 0 0 5px;
+  padding: 6px;
+}
+.op-switch button + button {
+  border-radius: 0 5px 5px 0;
+  margin-left: -1px;
+}
+.op-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 14px 0;
+}
+.op-fields label {
+  font-size: 12px;
+  color: #324f74;
+  font-weight: 600;
+}
+.op-fields input {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  height: 36px;
+  margin: 4px 0 0;
+  background: #fff;
+  border: 1px solid #cad7e8;
+  border-radius: 5px;
+  color: #172f50;
+  padding: 6px 8px;
+  font-size: 14px;
+}
+.op .op-blank {
+  padding: 10px 12px;
+  background: #f4f7fa;
+  border-radius: 4px;
+}
+.op .op-result {
+  color: #27498a;
+}
+.op .op-contract small {
+  display: block;
+  margin: 10px 0 14px;
+}
+.op .op-action {
+  background: #24466e;
+  color: white;
+  border-color: #24466e;
+}
+.op .op-action:hover {
+  background: #183454;
+}
+.op-inbox,
+.op-method,
+.op-load {
+  margin-top: 18px;
+}
+.op-inbox .op-btns,
+.op-watch button {
+  margin: 12px 0 0;
+}
+.op-btns,
+.op-time,
+.op-flex,
+.op-name {
+  flex-wrap: wrap;
+}
+.op .op-log button {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  width: 100%;
+  text-align: left;
+  margin-top: 8px;
+}
+.op-log time {
+  color: var(--muted);
+}
+.op .op-method {
+  padding: 15px 24px;
+  margin-bottom: 40px;
+}
+.op-method summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.op-method a,
+.op-load a {
+  color: #2456b6;
+  text-decoration: underline;
+}
+@media (max-width: 890px) {
+  .op-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .op .op-tickers {
+    display: flex;
+    overflow: auto;
+  }
+  .op .op-tickers button {
+    flex: 0 0 175px;
+    grid-template-columns: auto 1fr;
+    gap: 5px;
+    padding: 10px;
+    border-left: 0;
+    border-top: 2px solid #e8edf4;
+  }
+  .op .op-tickers button[aria-pressed='true'] {
+    border-top-color: #4163dc;
+  }
+  .op-mini,
+  .op .op-foot,
+  .op-aside-title span {
+    display: none;
+  }
+  .op-aside-title {
+    padding: 10px 12px;
+  }
+  .op-aside-title:after {
+    content: '左右滑动切换 ETF';
+    font-size: 12px;
+    color: var(--muted);
+  }
+}
+@media (max-width: 580px) {
+  .op > header > div {
+    height: 58px;
+  }
+  .op .op-logo {
+    font-size: 18px;
+    gap: 6px;
+  }
+  .op nav a,
+  .op-time > span {
+    display: none;
+  }
+  .op .op-heading {
+    padding: 16px 2px;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .op .op-heading p,
+  .op p {
+    font-size: 12px;
+  }
+  .op .op-time button {
+    font-size: 11px;
+    padding: 3px 5px;
+  }
+  .op-detail,
+  .op-inbox,
+  .op-method,
+  .op-load {
+    padding: 14px 12px;
+  }
+  .op button {
+    font-size: 12px;
+    padding: 7px 8px;
+  }
+  .op-name b,
+  .op-name span {
+    font-size: 14px;
+  }
+  .op-flex,
+  .op-name,
+  .op-btns {
+    gap: 6px;
+  }
+  .op .op-name h2 {
+    font-size: 21px;
+  }
+  .op .op-ohlc,
+  .op .op-facts {
+    font-size: 10px;
+    gap: 4px 7px;
+  }
+  .op .op-levels {
+    grid-template-columns: 1fr 1fr;
+    gap: 11px 0;
+  }
+  .op .op-levels div {
+    padding: 1px 12px;
+  }
+  .op-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .op-fields input {
+    font-size: 16px;
+  }
+  .op .op-chart svg {
+    font-size: 14px;
+  }
+  .op h2 {
+    font-size: 17px;
+  }
+  .op .op-thesis strong {
+    font-size: 14px;
+  }
+}

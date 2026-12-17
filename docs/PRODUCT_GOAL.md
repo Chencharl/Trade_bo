@@ -49,3 +49,7 @@ A later personal decision tool could show what holding or reducing a position wo
 ## Decision rule
 
 A feature must name the goal it serves, its priority, and observable acceptance evidence; otherwise defer it. Goal or priority changes require explicit user agreement and a dated record here of the change, reason, and acceptance impact. Performance claims require separate evidence.
+
+## Decision record · December 17, 2026
+
+The owner requested a private [ETF option planning page](STRATEGY_OPTION_PLANS.md) for directional long calls and puts, with entry and sell-to-close alerts. It runs alongside the research platform. The owner chose plans and alerts only. There is no options execution, simulated account or broker connection. The five-session ETF audit, model, release gates and research priorities remain unchanged.

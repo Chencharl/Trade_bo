@@ -1,0 +1,633 @@
+import { useEffect, useRef, useState } from 'react'
+import { Bell, BellOff, ChevronRight, Layers3, RefreshCw, ArrowUpRight, Info } from 'lucide-react'
+import {
+  et,
+  fmt,
+  names,
+  noticeText,
+  rank,
+  status,
+  ticket,
+  title,
+  type Board,
+  type Notice,
+  type Row,
+  type Side,
+  type Watch,
+} from './logic'
+import { PriceChart, Mini } from './PriceChart'
+import './options.css'
+
+type Update = (body: object) => Promise<boolean>
+const endpoint = '/api/options'
+const local = location.hostname === '127.0.0.1'
+function show(text: string, tag: string) {
+  try {
+    const n = new Notification('TradeBo · 期权观察', { body: text, tag })
+    n.onclick = () => {
+      window.focus()
+      n.close()
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+function browserOn() {
+  try {
+    return (
+      'Notification' in window &&
+      Notification.permission === 'granted' &&
+      localStorage.getItem('tradebo-option-notify') === 'yes'
+    )
+  } catch {
+    return false
+  }
+}
+
+function Notifications({
+  b,
+  update,
+  choose,
+}: {
+  b: Board
+  update: Update
+  choose: (s: string) => void
+}) {
+  const [enabled, enable] = useState(browserOn),
+    [message, setMessage] = useState('')
+  async function toggle() {
+    try {
+      if (enabled) {
+        localStorage.removeItem('tradebo-option-notify')
+        enable(false)
+        setMessage('')
+        return
+      }
+      if (
+        !('Notification' in window) ||
+        (await Notification.requestPermission()) !== 'granted' ||
+        !show('已开启浏览器通知 · 这是一条测试消息', 'test')
+      )
+        throw Error()
+      localStorage.setItem('tradebo-option-notify', 'yes')
+      enable(true)
+      setMessage('已发送测试通知，请检查浏览器和系统权限。')
+    } catch {
+      setMessage('浏览器通知不可用。可在系统设置里允许通知，站内记录仍保留。')
+    }
+  }
+  return (
+    <section className="op-inbox" id="op-alerts">
+      <div>
+        <h2>
+          <Bell size={17} /> 提醒中心
+        </h2>
+        <p>同一标的每天每种开仓条件提醒一次。已保存的退出提醒优先，首次触发后保留，直到移除。</p>
+      </div>
+      <div className="op-btns">
+        <button aria-pressed={enabled} onClick={toggle}>
+          {enabled ? '关闭网页通知' : '开启网页通知'}
+        </button>
+        {b.mac && (
+          <button
+            aria-pressed={b.preferences.desktop}
+            onClick={() => update({ desktop: !b.preferences.desktop })}
+          >
+            {b.preferences.desktop ? '关闭 Mac 后台通知' : '开启 Mac 后台通知'}
+          </button>
+        )}
+      </div>
+      <p>
+        网页通知需保留此页。Mac
+        后台通知在关页后仍可运行，需电脑唤醒并允许脚本通知。两者同时开启可能重复。
+      </p>
+      {message && <p role="status">{message}</p>}
+      <div className="op-log">
+        {b.inbox.length === 0 ? (
+          <p>还没有触发记录。开仓条件、退出条件和行情缺口会显示在这里。</p>
+        ) : (
+          b.inbox.slice(0, 15).map((m) => (
+            <button key={m.id} onClick={() => choose(m.symbol)}>
+              <time>{et(m.time)} ET</time>
+              <span>{noticeText(m)}</span>
+              <ChevronRight size={15} />
+            </button>
+          ))
+        )}
+      </div>
+    </section>
+  )
+}
+
+function WatchLine({ w, reason, update }: { w: Watch; reason: string | null; update: Update }) {
+  return (
+    <div className="op-watch">
+      <b>
+        {title(w.side)} · ${fmt(w.strike)} · {w.expiry}
+      </b>
+      <strong>
+        {reason === 'expired'
+          ? status.expired
+          : reason
+            ? status[reason] + '，请复核卖出平仓'
+            : '跟踪退出条件'}
+      </strong>
+      <p>
+        失效 ${fmt(w.stop)}　目标 ${fmt(w.target)}　时间复核 {w.reviewDay} 收盘前 30 分钟，或剩余 14
+        天，以较早者为准。
+      </p>
+      <button onClick={() => update({ remove: w.symbol })}>移除退出提醒</button>
+    </div>
+  )
+}
+
+function Contract({ r, b, update }: { r: Row; b: Board; update: Update }) {
+  const [side, setSide] = useState<Side>(r.plan?.side ?? 'call')
+  const [values, change] = useState<Record<string, string>>({ fee: '0' })
+  const [alert, showAlert] = useState(false)
+  const [warn, say] = useState('')
+  const watch = b.preferences.watches[r.symbol]
+  const ref = r.plan?.levels[side]
+  const model = ticket(
+    side,
+    b.day,
+    values.expiry ?? '',
+    +values.strike,
+    +values.bid,
+    +values.ask,
+    +values.budget,
+    +values.fee,
+  )
+  const field = (k: string, name: string, placeholder = '', type = 'number') => (
+    <label>
+      {name}
+      <input
+        type={type}
+        inputMode={type === 'number' ? 'decimal' : undefined}
+        step={type === 'number' ? '0.01' : undefined}
+        min={type === 'date' ? b.day : '0'}
+        placeholder={placeholder}
+        value={values[k] ?? ''}
+        onChange={(e) => {
+          change({ ...values, [k]: e.target.value })
+          say('')
+        }}
+      />
+    </label>
+  )
+  const start = () => {
+    change({ ...values, stop: ref ? fmt(ref.stop) : '', target: ref ? fmt(ref.target) : '' })
+    showAlert(true)
+  }
+  async function save() {
+    if (
+      !values.expiry ||
+      !(+values.strike > 0) ||
+      !(+values.stop > 0) ||
+      !(+values.target > 0) ||
+      (+values.target - +values.stop) * (side === 'call' ? 1 : -1) <= 0
+    ) {
+      say('请填写行权价、到期日及有效的失效位和目标位。')
+      return
+    }
+    const success = await update({
+      watch: {
+        symbol: r.symbol,
+        day: b.day,
+        side,
+        expiry: values.expiry,
+        strike: +values.strike,
+        stop: +values.stop,
+        target: +values.target,
+      },
+    })
+    if (success) {
+      showAlert(false)
+      say('')
+    }
+  }
+  return (
+    <section className="op-contract">
+      <div className="op-flex">
+        <h2>{r.symbol} 合约复核</h2>
+        <div className="op-switch">
+          {(['call', 'put'] as Side[]).map((k) => (
+            <button
+              key={k}
+              aria-pressed={side === k}
+              onClick={() => {
+                if (side !== k) {
+                  setSide(k)
+                  change({ fee: values.fee })
+                  showAlert(false)
+                  say('')
+                }
+              }}
+            >
+              {title(k)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p>
+        填入券商当前报价，仅核算标准 100 股合约。对照 30–60
+        天到期、接近平值的合约。没有接入实时期权链。
+      </p>
+      <div className="op-fields">
+        {field('expiry', '到期日', '', 'date')}
+        {field('strike', '行权价 $')}
+        {field('bid', '买价 Bid $')}
+        {field('ask', '卖价 Ask $')}
+        {field('budget', '单笔风险预算 $')}
+        {field('fee', '每张开仓费 $')}
+      </div>
+      {model && values.fee !== '' ? (
+        <>
+          <div className="op-levels">
+            <div>
+              剩余天数<b>{model.dte} 天</b>
+            </div>
+            <div>
+              一张支出<b>${fmt(model.cost)}</b>
+            </div>
+            <div>
+              买卖价差<b>{fmt(model.spread * 100)}%</b>
+            </div>
+            <div>
+              到期平衡点<b>{model.breakEven > 0 ? '$' + model.breakEven.toFixed(4) : '—'}</b>
+            </div>
+          </div>
+          <p className="op-result">
+            {model.reasons.length
+              ? model.reasons.join(' · ')
+              : '价差、天数和预算符合筛选条件。仍需复核实时流动性、隐含波动率和事件风险。'}{' '}
+            {r.plan?.side !== side
+              ? '当前日线不支持这个方向。'
+              : r.status !== 'review'
+                ? '标的开仓条件尚未确认。'
+                : ''}
+          </p>
+        </>
+      ) : (
+        <p className="op-blank">
+          待核价 · 填完报价和预算后显示一张支出、价差及到期盈亏平衡点。买价须大于零且不高于卖价。
+        </p>
+      )}
+      <small>
+        按卖价买入，可能损失全部权利金及开仓费。未计平仓费、行权成本和税费。到期实值合约可能自动行权，请提前核对券商规则。
+      </small>
+      {!watch && !alert && (
+        <button className="op-action" onClick={start}>
+          <Bell size={15} /> 设置卖出平仓提醒
+        </button>
+      )}
+      {alert && !watch && (
+        <div className="op-edit">
+          <b>{title(side)} · 仅跟踪退出条件</b>
+          <p>
+            核对上方到期日、行权价，按实际计划填写 ETF
+            价格。保存后暂停该标的的开仓提醒，不记录任何成交。
+          </p>
+          <div className="op-fields">
+            {field('stop', '失效位 $')}
+            {field('target', '目标位 $')}
+          </div>
+          <p>最晚 {b.horizon[4]} 收盘前 30 分钟复核。剩余 14 天以内会提前提醒。</p>
+          <div className="op-btns">
+            <button className="op-action" onClick={save}>
+              保存退出提醒
+            </button>
+            <button onClick={() => showAlert(false)}>取消</button>
+          </div>
+          {warn && <p role="alert">{warn}</p>}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Detail({ row: r, b, update }: { row: Row; b: Board; update: Update }) {
+  const p = r.plan,
+    w = b.preferences.watches[r.symbol],
+    muted = b.preferences.muted.includes(r.symbol)
+  const side = p?.side,
+    level = p && side ? p.levels[side] : null
+  const current = r.bar?.price ?? p?.close
+  const bias = side === 'call' ? '上' : '下'
+  return (
+    <article className="op-detail" id="op-detail">
+      <div className="op-flex">
+        <div className="op-name">
+          <h2>{r.symbol}</h2>
+          <span>{names[r.symbol]}</span>
+          {current != null && <b>${fmt(current)}</b>}
+        </div>
+        {!w && (
+          <button
+            className="op-mute"
+            aria-pressed={!muted}
+            onClick={() => update({ symbol: r.symbol, muted: !muted })}
+          >
+            {muted ? <BellOff size={14} /> : <Bell size={14} />}
+            {muted ? '恢复站内跟踪' : '站内跟踪中'}
+          </button>
+        )}
+      </div>
+      <p className="op-meta">
+        {r.bar
+          ? '5 分钟收价 · ' + et(r.bar.at) + ' ET · 收到 ' + et(r.bar.received).slice(-8)
+          : p
+            ? b.asOf + ' 日线收价 · 快照 ' + et(p.loaded) + ' ET'
+            : '暂无可核对价格'}{' '}
+        · Yahoo Finance
+      </p>
+      {w && <WatchLine w={w} reason={r.exit} update={update} />}
+      {p ? (
+        <>
+          {!w && (
+            <div className={'op-thesis ' + r.status}>
+              <strong>
+                {!side
+                  ? '方向不一致，暂时观望'
+                  : r.status === 'review'
+                    ? '标的已触发 · 复核 ' + title(side) + ' 合约'
+                    : r.status === 'chase'
+                      ? '已超出观察区间，不追价'
+                      : title(side) + ' 观察 · 等待向' + bias + '突破'}
+              </strong>
+              <span>
+                {level
+                  ? '5 分钟收价观察区间 $' +
+                    fmt(Math.min(level.trigger, level.limit)) +
+                    ' – $' +
+                    fmt(Math.max(level.trigger, level.limit)) +
+                    '。'
+                  : '收盘价、20 日与 50 日均线尚未同向排列。'}
+              </span>
+            </div>
+          )}
+          {['missing', 'unavailable', 'pending', 'settling'].includes(r.status) && (
+            <p className="op-warn">{status[r.status]} · 暂停价格判断</p>
+          )}
+          <PriceChart plan={p} watch={w} />
+          <div className="op-facts">
+            <span>50 日日线</span>
+            <span>MA20　{fmt(p.ma20)}</span>
+            <span>MA50　{fmt(p.ma50)}</span>
+            <span>ATR14　{fmt(p.atr)}</span>
+          </div>
+          {level && side && !w && (
+            <>
+              <div className="op-levels">
+                {[
+                  ['触发位', level.trigger],
+                  ['追价边界', level.limit],
+                  ['失效位', level.stop],
+                  ['目标位', level.target],
+                ].map(([key, value]) => (
+                  <div key={key}>
+                    {key}
+                    <b>${fmt(+value)}</b>
+                  </div>
+                ))}
+              </div>
+              <p className="op-explain">
+                以上均为 ETF 价格。若持有 {title(side)}，5 分钟收价
+                {side === 'call' ? '跌至失效位或升至目标位' : '升至失效位或跌至目标位'}
+                时复核卖出平仓。需单独保存退出提醒。
+              </p>
+            </>
+          )}
+        </>
+      ) : (
+        <p className="op-warn">没有连续 50 个交易日的有效数据，暂停开仓判断。</p>
+      )}
+      <Contract key={r.symbol + b.day} r={r} b={b} update={update} />
+    </article>
+  )
+}
+
+export default function OptionsPage() {
+  const [board, set] = useState<Board>(),
+    [selected, select] = useState(''),
+    [fault, error] = useState(''),
+    [down, offline] = useState(false),
+    [toast, announce] = useState<Notice>()
+  const seen = useRef<number | null>(null),
+    request = useRef(0)
+  async function read() {
+    if (!local) return
+    const id = ++request.current
+    try {
+      const result = await fetch(endpoint, {
+        cache: 'no-store',
+        credentials: 'omit',
+        signal: AbortSignal.timeout(6000),
+      })
+      const b: Board = await result.json()
+      if (
+        !result.ok ||
+        b.version !== 'etf-option-watch-1' ||
+        Math.abs(Date.now() - Date.parse(b.now)) > 30000
+      )
+        throw Error()
+      if (id !== request.current) return
+      const next = b.inbox.filter((n) => seen.current !== null && n.id > seen.current)
+      if (next.length) {
+        announce(next[0])
+        if (browserOn())
+          for (const e of next)
+            if (Date.now() - Date.parse(e.time) < 90000) show(noticeText(e), 'tradebo-' + e.id)
+      }
+      seen.current = b.inbox[0]?.id ?? 0
+      set(b)
+      select((k) => k || [...b.funds].sort((x, y) => rank(x, b) - rank(y, b))[0].symbol)
+      offline(false)
+    } catch {
+      if (id === request.current) offline(true)
+    }
+  }
+  useEffect(() => {
+    const old = document.title
+    document.title = 'TradeBo · 期权波段计划'
+    read()
+    const timer = setInterval(read, 12000)
+    document.addEventListener('visibilitychange', read)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', read)
+      document.title = old
+    }
+  }, [])
+  async function update(payload: object) {
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-TradeBo': 'plan' },
+        credentials: 'omit',
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(6000),
+      })
+      if (!res.ok) throw Error()
+      error('')
+      await read()
+      return true
+    } catch {
+      error('保存失败，请检查交易日期、到期日、价格及本机服务状态。')
+      return false
+    }
+  }
+  function choose(s: string) {
+    select(s)
+    document.getElementById('op-detail')?.scrollIntoView({ block: 'nearest' })
+  }
+  const b = board,
+    r = b?.funds.find((f) => f.symbol === selected)
+  const paused =
+    down || b?.failed || !!(b?.lastTick && Date.parse(b.now) - Date.parse(b.lastTick) > 75000)
+  return (
+    <div lang="zh-CN" className="atlas-app op">
+      <header>
+        <div>
+          <a href="#lab" className="op-logo">
+            <Layers3 size={26} />
+            tradebo <span>/</span> 期权
+          </a>
+          <nav>
+            <a href="#lab">
+              Strategy Lab <ArrowUpRight size={15} />
+            </a>
+            <button onClick={() => document.getElementById('op-alerts')?.scrollIntoView()}>
+              <Bell size={16} /> 提醒中心 {b?.inbox.filter((n) => n.day === b.day).length || ''}
+            </button>
+          </nav>
+        </div>
+      </header>
+      <main>
+        {!local ? (
+          <div className="op-load">
+            <h1>期权波段计划</h1>
+            <p>计划和提醒只保存在自己的电脑上。请使用本机服务打开。</p>
+            <a href="http://127.0.0.1:8786/#lab-options" rel="noreferrer">
+              打开本机计划页 ↗
+            </a>
+          </div>
+        ) : paused ? (
+          <div className="op-load" role="alert">
+            <h2>行情服务已断开，暂停判断</h2>
+            <button onClick={read}>重新连接</button>
+          </div>
+        ) : !b || !r ? (
+          <p role="status">正在读取本机计划…</p>
+        ) : (
+          <>
+            <section className="op-heading">
+              <div>
+                <h1>期权波段计划</h1>
+                <p>
+                  {b.day} 美东交易日　·　
+                  {b.phase === 'open'
+                    ? '盘中监测'
+                    : b.phase === 'settling'
+                      ? '收盘核对中'
+                      : '盘前计划'}
+                  　·　只提醒，不下单
+                </p>
+              </div>
+              <div className="op-time">
+                <span>
+                  {b.funds.filter((f) => f.plan).length} / {b.funds.length} 日线已核对
+                </span>
+                <button aria-label="刷新计划" onClick={read}>
+                  <RefreshCw size={14} />
+                  {et(b.now).slice(-8)} ET
+                </button>
+              </div>
+            </section>
+            {fault && (
+              <p role="alert" className="op-warn">
+                {fault}
+              </p>
+            )}
+            {toast && (
+              <div role="status" className="op-toast">
+                <button onClick={() => choose(toast.symbol)}>{noticeText(toast)}</button>
+                <button onClick={() => announce(undefined)}>关闭</button>
+              </div>
+            )}
+            <div className="op-layout">
+              <aside>
+                <div className="op-aside-title">
+                  <b>观察列表</b>
+                  <span>日涨跌 · 20 日走势</span>
+                </div>
+                <div className="op-tickers">
+                  {[...b.funds]
+                    .sort((x, y) => rank(x, b) - rank(y, b))
+                    .map((f) => {
+                      const w = b.preferences.watches[f.symbol],
+                        p = f.plan
+                      return (
+                        <button
+                          aria-pressed={selected === f.symbol}
+                          key={f.symbol}
+                          onClick={() => choose(f.symbol)}
+                        >
+                          <span>
+                            <b>{f.symbol}</b>
+                            <small>{names[f.symbol]}</small>
+                          </span>
+                          {p ? <Mini plan={p} /> : <span>—</span>}
+                          <span>
+                            <strong className={(p?.change ?? 0) >= 0 ? 'up' : 'down'}>
+                              {p ? (p.change > 0 ? '+' : '') + fmt(p.change) + '%' : '—'}
+                            </strong>
+                            <small>
+                              {f.exit
+                                ? status[f.exit]
+                                : w
+                                  ? '退出跟踪'
+                                  : p?.side
+                                    ? title(p.side) + ' · ' + status[f.status]
+                                    : status[f.status]}
+                            </small>
+                          </span>
+                        </button>
+                      )
+                    })}
+                </div>
+                <div className="op-foot">
+                  日涨跌取 {b.asOf} 收盘数据。盘中每 5 分钟检查一次，开盘后第一个检查点为 09:35 ET。
+                </div>
+              </aside>
+              <Detail row={r} b={b} update={update} />
+            </div>
+            <Notifications b={b} update={update} choose={choose} />
+            <details className="op-method">
+              <summary>
+                <Info size={16} /> 观察规则与数据限制
+              </summary>
+              <p>
+                上一交易日收盘价高于 20 日均线、20 日均线高于 50 日均线时观察 Call，反向排列时观察
+                Put。触发位在近五日高低点外一美分。以 14
+                日平均真实波幅为单位，突破后半个波幅内复核，反向一个波幅失效，同向两个波幅为目标。这些是待验证的研究规则。
+              </p>
+              <p>
+                5 分钟线在结束后 90
+                秒内收到才纳入。仅在常规交易时段、收盘前监测，不判断两次采样之间的穿越。日线按本机首次读取时间固定，可能与既有前向账本的价格有差异。标的方向正确仍可能因时间价值损耗、波动率变化和价差导致期权亏损。
+                <a
+                  href="https://www.finra.org/investors/investing/investment-products/options"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  期权风险说明 ↗
+                </a>
+              </p>
+            </details>
+          </>
+        )}
+      </main>
+    </div>
+  )
+}

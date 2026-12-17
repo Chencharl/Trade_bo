@@ -482,6 +482,9 @@ export default function SpyDailyPage({
       <main className="lab-main spy-main">
         <div className="spy-mast">
           <h1>Strategy Lab</h1>
+          {location.hostname === '127.0.0.1' && location.port === '8786' && (
+            <a href="#lab-options">{t('Options watch', '期权波段计划')}</a>
+          )}
           {minute || price ? (
             <>
               <a href="#lab">{t('Research home', '研究首页')}</a>
