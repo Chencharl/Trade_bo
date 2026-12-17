@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import install_option_plans as installer
 import option_chain as chain
 import option_forward as study
 import option_plans as op
@@ -312,3 +313,18 @@ class Study(unittest.TestCase):
             self.assertTrue(server.desktop(end))
             self.assertIn("09:40 ET", notify.call_args.args[0][-1])
             self.assertIn("卖出平仓", notify.call_args.args[0][-1])
+
+    def test_login_agent_start_retries_transient_label_release_only(self):
+        with (
+            patch.object(installer, "unload") as unload,
+            patch.object(installer.time, "sleep"),
+            patch.object(installer.subprocess, "run") as run,
+        ):
+            run.side_effect = [Mock(returncode=5), Mock(returncode=0)]
+            installer.restart()
+            unload.assert_called_once()
+            self.assertEqual(run.call_count, 2)
+            run.side_effect = [Mock(returncode=2)]
+            with self.assertRaisesRegex(SystemExit, "launchctl 2"):
+                installer.restart()
+            self.assertEqual(run.call_count, 3)

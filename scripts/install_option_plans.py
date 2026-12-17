@@ -5,6 +5,7 @@ import os
 import plistlib
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +18,25 @@ DOMAIN = f"gui/{os.getuid()}"
 def unload():
     subprocess.run(
         ["launchctl", "bootout", DOMAIN + "/" + LABEL], capture_output=True, check=False
+    )
+
+
+def restart():
+    # macOS can acknowledge bootout before the old label has been released.
+    unload()
+    for delay in (0.25, 0.5, 1, 2, 4):
+        time.sleep(delay)
+        result = subprocess.run(
+            ["launchctl", "bootstrap", DOMAIN, str(PLIST)],
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            return
+        if result.returncode != 5:
+            break
+    raise SystemExit(
+        f"Could not start the TradeBo agent (launchctl {result.returncode}). Check its plist with plutil -lint and retry."
     )
 
 
@@ -87,8 +107,7 @@ def install():
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_bytes(plistlib.dumps(cfg))
     PLIST.chmod(0o600)
-    unload()
-    subprocess.run(["launchctl", "bootstrap", DOMAIN, str(PLIST)], check=True)
+    restart()
     print("http://127.0.0.1:8786/#lab-options")
 
 
