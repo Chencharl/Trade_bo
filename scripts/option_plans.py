@@ -14,7 +14,17 @@ VERSION = "etf-option-watch-1"
 SYMBOLS = ("SPY", "VTI", "QQQ", "IWM", "SMH", "XLF", "XLV", "XLE", "TLT", "GLD")
 FIVE = timedelta(minutes=5)
 FRESH = timedelta(seconds=90)
-CODES = ("review", "chase", "stop", "target", "time", "expiry", "expired", "offline")
+CODES = (
+    "chain",
+    "review",
+    "chase",
+    "stop",
+    "target",
+    "time",
+    "expiry",
+    "expired",
+    "offline",
+)
 
 
 @lru_cache(maxsize=3)
@@ -240,6 +250,12 @@ def validate_watch(data, clock, now):
     return dict(**data, created=now.isoformat(), reviewDay=clock["horizon"][-1])
 
 
+def review_deadline(day):
+    return calendar(int(day[:4])).session_close(day).to_pydatetime() - timedelta(
+        minutes=30
+    )
+
+
 def exit_review(w, clock, now, quote):
     today = now.astimezone(ET).date()
     expiry = date.fromisoformat(w["expiry"])
@@ -251,9 +267,7 @@ def exit_review(w, clock, now, quote):
         return "expired"
     if (expiry - today).days <= 14:
         return "expiry"
-    deadline = calendar(int(w["reviewDay"][:4])).session_close(
-        w["reviewDay"]
-    ).to_pydatetime() - timedelta(minutes=30)
+    deadline = review_deadline(w["reviewDay"])
     if now >= deadline:
         return "time"
     if (

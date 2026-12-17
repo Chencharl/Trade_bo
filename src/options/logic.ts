@@ -12,7 +12,39 @@ export type Plan = {
   levels: Record<Side, Levels>
   loaded: string
 }
+export type OptionRow = {
+  occ: string
+  expiry: string
+  strike: number
+  dte: number
+  delta: number
+  theta: number
+  iv: number
+  ivMedian: number | null
+  spread: number
+  decay: number
+  bid: number
+  ask: number
+  oi: number | null
+  volume: number | null
+  lastTrade: string | null
+  spot: number
+  spotAt: string
+  issues: string[]
+}
+export type Chain = {
+  mode: 'trigger' | 'preview'
+  side: Side
+  readAt: string
+  eligible: number
+  count: number
+  checked: number
+  reason: string | null
+  rows: OptionRow[]
+  expiries: string[]
+}
 export type Row = {
+  chain?: Chain | null
   symbol: string
   plan: Plan | null
   bar: { price: number; at: string; received: string } | null
@@ -30,6 +62,8 @@ export type Watch = {
   created: string
 }
 export type Notice = {
+  contract?: Pick<OptionRow, 'occ' | 'strike' | 'expiry'>
+  reason?: string | null
   day: string
   id: number
   symbol: string
@@ -52,6 +86,7 @@ export type Board = {
   failed: boolean
   mac: boolean
   horizon: string[]
+  reviewAt?: string
   funds: Row[]
   inbox: Notice[]
   preferences: { desktop: boolean; muted: string[]; watches: Record<string, Watch> }
@@ -69,6 +104,7 @@ export const names: Record<string, string> = {
   GLD: '黄金',
 }
 export const status: Record<string, string> = {
+  chain: '期权筛选',
   watch: '等突破',
   waiting: '待开盘',
   neutral: '观望',
@@ -88,13 +124,16 @@ export const status: Record<string, string> = {
 export const et = (iso: string) =>
   new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'America/New_York',
+    year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
     hourCycle: 'h23',
-  }).format(new Date(iso))
+  })
+    .format(new Date(iso))
+    .slice(5)
 export const fmt = (p: number) => p.toFixed(2)
 export const title = (d: Side) => (d === 'call' ? 'Call' : 'Put')
 export function noticeText(e: Notice) {
@@ -102,7 +141,14 @@ export function noticeText(e: Notice) {
     e.symbol,
     e.side ? title(e.side) : '',
     status[e.code],
-    e.price ? '$' + fmt(e.price) : '',
+    e.code === 'chain'
+      ? e.contract
+        ? e.contract.expiry + ' $' + fmt(e.contract.strike) + ' · 请核对券商报价'
+        : e.reason === 'filtered' || e.reason === 'noExpiry'
+          ? '无合格合约，跳过'
+          : '资料不足，跳过'
+      : '',
+    e.price ? 'ETF $' + fmt(e.price) : '',
     e.at ? et(e.at) + ' ET' : '',
   ]
     .filter(Boolean)

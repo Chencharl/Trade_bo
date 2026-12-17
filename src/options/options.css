@@ -510,3 +510,82 @@
     font-size: 14px;
   }
 }
+.op-chain {
+  margin: 17px 0 0;
+  padding: 0 0 15px;
+  border-bottom: 1px solid var(--line);
+}
+.op-chain-key {
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: #34558e;
+}
+.op .op-chain h2 {
+  font-size: clamp(17px, 1.8vw, 23px);
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+.op-chain h2 small {
+  font-weight: 500;
+}
+.op-chain-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 12px 0 8px;
+  border-block: 1px solid #dce4ef;
+  padding: 11px 0;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.op-chain-stats b {
+  display: block;
+  font:
+    600 clamp(15px, 1.45vw, 19px) 'DM Sans',
+    sans-serif;
+  color: var(--ink);
+  margin: 3px 0 1px;
+}
+.op-chain small,
+.op-chain-line {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.op-chain > small {
+  display: block;
+  margin-top: 8px;
+}
+.op-chain summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #2c53a4;
+  margin-top: 9px;
+  font-size: 13px;
+}
+.op-chain-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid #e3eaf2;
+  gap: 3px 16px;
+}
+.op-chain-line strong {
+  color: #92402b;
+}
+.op .op-chain-exit {
+  padding: 9px 11px;
+  border-radius: 4px;
+  background: #f4f7fc;
+  color: #324d6f;
+  margin-top: 7px;
+}
+.op .op-chain-pending {
+  margin-top: 12px;
+}
+@media (max-width: 720px), (min-width: 891px) and (max-width: 1020px) {
+  .op-chain-stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 5px;
+  }
+}

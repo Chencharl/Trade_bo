@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useImperativeHandle, type Ref } from 'react'
 import { Bell, BellOff, ChevronRight, Layers3, RefreshCw, ArrowUpRight, Info } from 'lucide-react'
 import {
   et,
@@ -10,12 +10,14 @@ import {
   ticket,
   title,
   type Board,
+  type OptionRow,
   type Notice,
   type Row,
   type Side,
   type Watch,
 } from './logic'
 import { PriceChart, Mini } from './PriceChart'
+import ChainPanel from './ChainPanel'
 import './options.css'
 
 type Update = (body: object) => Promise<boolean>
@@ -83,7 +85,7 @@ function Notifications({
         <h2>
           <Bell size={17} /> 提醒中心
         </h2>
-        <p>同一标的每天每种开仓条件提醒一次。已保存的退出提醒优先，首次触发后保留，直到移除。</p>
+        <p>标的触发后重筛合约。同一候选每天提醒一次。历史提醒请以当前页面复核，退出提醒优先。</p>
       </div>
       <div className="op-btns">
         <button aria-pressed={enabled} onClick={toggle}>
@@ -142,11 +144,37 @@ function WatchLine({ w, reason, update }: { w: Watch; reason: string | null; upd
   )
 }
 
-function Contract({ r, b, update }: { r: Row; b: Board; update: Update }) {
+type LoadContract = (v: OptionRow) => void
+function Contract({
+  r,
+  b,
+  update,
+  load,
+}: {
+  r: Row
+  b: Board
+  update: Update
+  load: Ref<LoadContract>
+}) {
   const [side, setSide] = useState<Side>(r.plan?.side ?? 'call')
   const [values, change] = useState<Record<string, string>>({ fee: '0' })
   const [alert, showAlert] = useState(false)
   const [warn, say] = useState('')
+  const form = useRef<HTMLElement>(null)
+  useImperativeHandle(load, () => (row: OptionRow) => {
+    if (!r.plan?.side) return
+    setSide(r.plan.side)
+    change({
+      fee: values.fee,
+      budget: values.budget ?? '',
+      expiry: row.expiry,
+      strike: fmt(row.strike),
+    })
+    showAlert(false)
+    say('')
+    form.current?.scrollIntoView({ block: 'center' })
+    form.current?.querySelector<HTMLInputElement>('input[name=bid]')?.focus({ preventScroll: true })
+  })
   const watch = b.preferences.watches[r.symbol]
   const ref = r.plan?.levels[side]
   const model = ticket(
@@ -163,6 +191,7 @@ function Contract({ r, b, update }: { r: Row; b: Board; update: Update }) {
     <label>
       {name}
       <input
+        name={k}
         type={type}
         inputMode={type === 'number' ? 'decimal' : undefined}
         step={type === 'number' ? '0.01' : undefined}
@@ -208,7 +237,7 @@ function Contract({ r, b, update }: { r: Row; b: Board; update: Update }) {
     }
   }
   return (
-    <section className="op-contract">
+    <section className="op-contract" ref={form}>
       <div className="op-flex">
         <h2>{r.symbol} 合约复核</h2>
         <div className="op-switch">
@@ -230,10 +259,7 @@ function Contract({ r, b, update }: { r: Row; b: Board; update: Update }) {
           ))}
         </div>
       </div>
-      <p>
-        填入券商当前报价，仅核算标准 100 股合约。对照 30–60
-        天到期、接近平值的合约。没有接入实时期权链。
-      </p>
+      <p>请填券商当前买卖价，仅核算标准 100 股合约。此处手动核价不会更改期权链筛选结果。</p>
       <div className="op-fields">
         {field('expiry', '到期日', '', 'date')}
         {field('strike', '行权价 $')}
@@ -261,7 +287,7 @@ function Contract({ r, b, update }: { r: Row; b: Board; update: Update }) {
           <p className="op-result">
             {model.reasons.length
               ? model.reasons.join(' · ')
-              : '价差、天数和预算符合筛选条件。仍需复核实时流动性、隐含波动率和事件风险。'}{' '}
+              : '手填价差、天数和预算符合要求。仍需复核真实合约及流动性、波动率和事件风险。'}{' '}
             {r.plan?.side !== side
               ? '当前日线不支持这个方向。'
               : r.status !== 'review'
@@ -308,6 +334,7 @@ function Contract({ r, b, update }: { r: Row; b: Board; update: Update }) {
 }
 
 function Detail({ row: r, b, update }: { row: Row; b: Board; update: Update }) {
+  const load = useRef<LoadContract>(null)
   const p = r.plan,
     w = b.preferences.watches[r.symbol],
     muted = b.preferences.muted.includes(r.symbol)
@@ -364,12 +391,20 @@ function Detail({ row: r, b, update }: { row: Row; b: Board; update: Update }) {
                     fmt(Math.max(level.trigger, level.limit)) +
                     '。'
                   : '收盘价、20 日与 50 日均线尚未同向排列。'}
+                {level &&
+                  current &&
+                  ['waiting', 'watch'].includes(r.status) &&
+                  '距触发还需' +
+                    (side === 'put' ? '下跌 ' : '上涨 ') +
+                    fmt(Math.abs(level.trigger / current - 1) * 100) +
+                    '%。'}
               </span>
             </div>
           )}
           {['missing', 'unavailable', 'pending', 'settling'].includes(r.status) && (
             <p className="op-warn">{status[r.status]} · 暂停价格判断</p>
           )}
+          <ChainPanel row={r} b={b} copy={(v) => load.current?.(v)} />
           <PriceChart plan={p} watch={w} />
           <div className="op-facts">
             <span>50 日日线</span>
@@ -403,7 +438,7 @@ function Detail({ row: r, b, update }: { row: Row; b: Board; update: Update }) {
       ) : (
         <p className="op-warn">没有连续 50 个交易日的有效数据，暂停开仓判断。</p>
       )}
-      <Contract key={r.symbol + b.day} r={r} b={b} update={update} />
+      <Contract load={load} key={r.symbol + b.day} r={r} b={b} update={update} />
     </article>
   )
 }
@@ -550,7 +585,7 @@ export default function OptionsPage() {
                 {fault}
               </p>
             )}
-            {toast && (
+            {toast && toast.day === b.day && Date.parse(b.now) - Date.parse(toast.time) < 90000 && (
               <div role="status" className="op-toast">
                 <button onClick={() => choose(toast.symbol)}>{noticeText(toast)}</button>
                 <button onClick={() => announce(undefined)}>关闭</button>
@@ -589,7 +624,17 @@ export default function OptionsPage() {
                                 : w
                                   ? '退出跟踪'
                                   : p?.side
-                                    ? title(p.side) + ' · ' + status[f.status]
+                                    ? title(p.side) +
+                                      ' · ' +
+                                      (f.chain
+                                        ? f.chain.eligible
+                                          ? (f.chain.mode === 'preview' ? '预筛 ' : '候选 ') +
+                                            f.chain.eligible +
+                                            ' 份'
+                                          : f.chain.reason === 'filtered'
+                                            ? '无合格'
+                                            : '待核对'
+                                        : status[f.status])
                                     : status[f.status]}
                             </small>
                           </span>
@@ -612,6 +657,17 @@ export default function OptionsPage() {
                 上一交易日收盘价高于 20 日均线、20 日均线高于 50 日均线时观察 Call，反向排列时观察
                 Put。触发位在近五日高低点外一美分。以 14
                 日平均真实波幅为单位，突破后半个波幅内复核，反向一个波幅失效，同向两个波幅为目标。这些是待验证的研究规则。
+              </p>
+              <p>
+                合约筛选只看距计划日 30–60 天、行权价距标的 5% 以内的标准合约。要求价差不超过中价的
+                10%，成交量至少 10 张，持仓量至少 100 张，当日有成交，盘中最近成交不超过 20
+                分钟。盘前按上个交易日复核。IV 不超过同方向、同到期日有效样本中位数的 1.25 倍，至少
+                3 份样本。
+              </p>
+              <p>
+                Delta 表示标的涨 1 美元时期权每股价格的近似变化。筛选绝对值 0.40–0.65，优先
+                0.45–0.55，同档先看价差，再看每日时间损耗占中价的比例，上限 3%。Delta 和 Theta 以
+                Yahoo 的 IV、零利率和零分红的欧式模型估算，未计提前行权，可能与券商不同。
               </p>
               <p>
                 5 分钟线在结束后 90

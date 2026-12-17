@@ -16,6 +16,8 @@ Three simulated accounts start with $10,000 each. One follows the frozen model, 
 
 The VTI test uses the same frozen rules on VTI prices. Click a sale or buyback on the equity and drawdown charts to see the declines avoided, gains missed and net dollar difference against holding that ETF. Open its dated receipt to inspect the simulated fill. The weekly table shows which days contributed most to the gap and how much came from the ETF move, position and trading costs. [How the comparison works](docs/STRATEGY_ETF_FORWARD.md#daily-and-weekly-reviews)
 
+[Private ETF options watch](docs/STRATEGY_OPTION_PLANS.md) · Compare strikes and expiries when an ETF breaks its price range. Check spread, time decay and exit levels on your own computer. Plans and alerts only.
+
 ## What happened with SPY?
 
 From January 2022 through October 2026, a neural model spent 69 trading days in cash. On a $10,000 account it finished **$273.95 ahead of buy-and-hold** after simulated fees and slippage. Two exits in April 2025 added $2,707.11 to the final balance. The other 62 together gave back $2,433.16.

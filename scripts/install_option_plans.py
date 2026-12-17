@@ -40,13 +40,14 @@ def install():
             "numpy==1.26.4",
             "pandas==2.2.3",
             "exchange-calendars==4.11.2",
+            "yfinance==1.9.0",
         ],
         check=True,
     )
     package = BASE / "app"
     scripts = package / "scripts"
     scripts.mkdir(parents=True, exist_ok=True)
-    for name in ("option_plans.py", "option_server.py"):
+    for name in ("option_plans.py", "option_server.py", "option_chain.py"):
         shutil.copyfile(ROOT / "scripts" / name, scripts / name)
     shutil.copytree(ROOT / "dist", package / "dist", dirs_exist_ok=True)
     subprocess.run(
@@ -56,7 +57,7 @@ def install():
             "-E",
             "-s",
             "-c",
-            "import option_server, option_plans as p; p.timing(p.datetime.now(p.UTC))",
+            "import yfinance, option_server, option_plans as p; p.timing(p.datetime.now(p.UTC))",
         ],
         cwd=scripts,
         check=True,

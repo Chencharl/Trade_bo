@@ -12,12 +12,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import option_chain as chain
 import option_plans as op
 
 PORT = 8786
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home() / "Library/Application Support/TradeBo/option-plans"
 TITLES = dict(
+    chain="期权筛选",
     review="方向条件已触发，请检查合约报价",
     chase="已超出观察区间，不追价",
     stop="标的触及失效位，请复核卖出平仓",
@@ -32,6 +34,16 @@ TITLES = dict(
 def desktop(event):
     # Only enumerated names and static text. Never pass user data to a shell.
     message = event["symbol"] + " · " + TITLES[event["code"]]
+    if event["code"] == "chain":
+        if event.get("contract"):
+            contract = event["contract"]
+            message += f" · {contract['expiry']} ${contract['strike']:.2f} {event['side'].title()} · 请核对券商报价"
+        else:
+            message += (
+                " · 无合格合约"
+                if event["reason"] in ("filtered", "noExpiry")
+                else " · 资料不足，跳过"
+            )
     try:
         subprocess.run(
             [
@@ -61,6 +73,7 @@ class Desk:
             "CREATE TABLE IF NOT EXISTS event(id INTEGER PRIMARY KEY, key TEXT UNIQUE, v TEXT NOT NULL)"
         )
         self.prices = {}
+        self.chains = {}
         self.attempt = 0
         self.dailyAttempt = 0
         self.next_load = None
@@ -108,7 +121,7 @@ class Desk:
                 raise ValueError("setting")
             self.put("preferences", pref)
 
-    def emit(self, events, now, c, s, side, code, quote=None, watch=None):
+    def emit(self, events, now, c, s, side, code, quote=None, watch=None, report=None):
         if s not in op.SYMBOLS or code not in op.CODES:
             raise ValueError("alert")
         # One alert per reason and session. A saved exit persists until cleared.
@@ -122,6 +135,22 @@ class Desk:
             price=quote["price"] if quote else None,
             at=quote["at"] if quote else None,
         )
+        if report:
+            item.update(
+                reason=report["reason"],
+                readAt=report["readAt"],
+                version=report["version"],
+            )
+            if report["eligible"]:
+                first = report["rows"][0]
+                item["contract"] = {k: first[k] for k in ("expiry", "strike", "occ")}
+                key += "|" + first["occ"]
+            else:
+                key += (
+                    "|skip"
+                    if report["reason"] in ("filtered", "noExpiry")
+                    else "|unknown"
+                )
         cursor = self.db.execute(
             "INSERT OR IGNORE INTO event(key,v) VALUES(?,?)", (key, json.dumps(item))
         )
@@ -156,6 +185,17 @@ class Desk:
                 if c["phase"] == "settling":
                     code = "settling"
                 condition = saved and op.exit_review(saved, c, now, recent)
+                report = None
+                if (
+                    p
+                    and p["side"]
+                    and not saved
+                    and s not in pref["muted"]
+                    and (c["phase"] == "upcoming" or code == "review")
+                ):
+                    candidate = self.chains.get(s)
+                    if chain.usable(candidate, now, c, p["side"], recent):
+                        report = candidate
                 reason = saved and (
                     condition
                     if condition == "expired"
@@ -174,6 +214,17 @@ class Desk:
                         and code in ("review", "chase")
                     ):
                         self.emit(events, now, c, s, p["side"], code, recent)
+                        if report and report["mode"] == "trigger":
+                            self.emit(
+                                events,
+                                now,
+                                c,
+                                s,
+                                p["side"],
+                                "chain",
+                                recent,
+                                report=report,
+                            )
                     if (
                         code == "missing"
                         and not reason
@@ -181,7 +232,14 @@ class Desk:
                     ):
                         self.emit(events, now, c, s, None, "offline")
                 data.append(
-                    dict(symbol=s, plan=p, bar=recent, status=code, exit=reason)
+                    dict(
+                        symbol=s,
+                        plan=p,
+                        bar=recent,
+                        status=code,
+                        exit=reason,
+                        chain=report,
+                    )
                 )
             inbox = [
                 dict(**json.loads(body), id=i)
@@ -198,6 +256,7 @@ class Desk:
                 end=c["end"].isoformat(),
                 phase=c["phase"],
                 horizon=c["horizon"],
+                reviewAt=op.review_deadline(c["horizon"][-1]).isoformat(),
                 funds=data,
                 preferences=pref,
                 inbox=inbox,
@@ -255,6 +314,60 @@ class Desk:
             for event in events:
                 if not desktop(event):
                     print("Desktop notification unavailable", flush=True)
+
+    def chain_step(self, clock=lambda: datetime.now(op.UTC), scan=chain.scan):
+        # A slow options response must never delay the independent five-minute bar reader.
+        board = self.snapshot(clock())
+        for row in board["funds"]:
+            s, p, bar = row["symbol"], row["plan"], row["bar"]
+            pref = board["preferences"]
+            if not p or not p["side"] or s in pref["watches"] or s in pref["muted"]:
+                continue
+            now = clock()
+            c = op.timing(now)
+            if board["day"] != c["day"] or board["phase"] != c["phase"]:
+                break
+            active = c["phase"] == "open"
+            if active:
+                if (
+                    row["status"] != "review"
+                    or not bar
+                    or c["due"] is None
+                    or c["due"].isoformat() != bar["at"]
+                ):
+                    continue
+            elif c["phase"] != "upcoming":
+                continue
+            prev = row["chain"]
+            if prev:
+                ok = prev["reason"] in (None, "filtered", "noExpiry")
+                if ok and not active:
+                    continue
+                delay = (70 if ok else 40) if active else 600
+                if now < datetime.fromisoformat(prev["readAt"]) + timedelta(
+                    seconds=delay
+                ):
+                    continue
+            report = scan(s, p["side"], c, bar, clock=clock)
+            # Even a valid bar cannot justify a candidate if the ETF has since left its band.
+            if (
+                active
+                and report["eligible"]
+                and any(op.entry(p, v["price"]) != "review" for v in report["spots"])
+            ):
+                report.update(rows=[], eligible=0, reason="moved")
+            with self.lock:
+                at = clock()
+                if chain.usable(report, at, op.timing(at), p["side"], bar):
+                    self.chains[s] = report
+
+    def chain_loop(self):
+        while True:
+            try:
+                self.chain_step()
+            except Exception as exc:
+                print("Chain refresh", type(exc).__name__, flush=True)
+            threading.Event().wait(5)
 
     def loop(self):
         while True:
@@ -355,9 +468,13 @@ if __name__ == "__main__":
     args = parser.parse_args()
     os.umask(0o077)
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    import yfinance as yf
+
+    yf.set_tz_cache_location(str(HOME / "yahoo-cache"))
     desk = Desk(HOME / "watch.sqlite")
     with ThreadingHTTPServer(
         ("127.0.0.1", args.port), handler(desk, ROOT / "dist")
     ) as server:
         threading.Thread(target=desk.loop, daemon=True).start()
+        threading.Thread(target=desk.chain_loop, daemon=True).start()
         server.serve_forever()
