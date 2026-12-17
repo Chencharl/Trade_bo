@@ -13,12 +13,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import option_chain as chain
+import option_forward as study
 import option_plans as op
 
 PORT = 8786
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home() / "Library/Application Support/TradeBo/option-plans"
 TITLES = dict(
+    study="前向退出复核",
     chain="期权筛选",
     review="方向条件已触发，请检查合约报价",
     chase="已超出观察区间，不追价",
@@ -34,10 +36,22 @@ TITLES = dict(
 def desktop(event):
     # Only enumerated names and static text. Never pass user data to a shell.
     message = event["symbol"] + " · " + TITLES[event["code"]]
+    if event.get("at"):
+        message += (
+            datetime.fromisoformat(event["at"])
+            .astimezone(op.ET)
+            .strftime(" · %m-%d %H:%M ET")
+        )
+    if event["code"] == "study":
+        contract = event["contract"]
+        message += (
+            f" · {contract['expiry']} ${contract['strike']:.2f} {event['side'].title()} · "
+            + TITLES[event["reason"]]
+        )
     if event["code"] == "chain":
         if event.get("contract"):
             contract = event["contract"]
-            message += f" · {contract['expiry']} ${contract['strike']:.2f} {event['side'].title()} · 请核对券商报价"
+            message += f" · {contract['expiry']} ${contract['strike']:.2f} {event['side'].title()} · 参考 ${contract['ask'] * 100:.2f}/张 · 请核对券商报价"
         else:
             message += (
                 " · 无合格合约"
@@ -72,6 +86,8 @@ class Desk:
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS event(id INTEGER PRIMARY KEY, key TEXT UNIQUE, v TEXT NOT NULL)"
         )
+        study.init(self.db)
+        self.exit_attempt = {}
         self.prices = {}
         self.chains = {}
         self.attempt = 0
@@ -135,7 +151,14 @@ class Desk:
             price=quote["price"] if quote else None,
             at=quote["at"] if quote else None,
         )
-        if report:
+        if code == "study":
+            first, reason = report
+            item.update(
+                reason=reason,
+                contract={k: first[k] for k in ("expiry", "strike", "occ")},
+            )
+            key += "|" + first["occ"] + "|" + reason + "|" + quote["at"]
+        elif report:
             item.update(
                 reason=report["reason"],
                 readAt=report["readAt"],
@@ -143,7 +166,9 @@ class Desk:
             )
             if report["eligible"]:
                 first = report["rows"][0]
-                item["contract"] = {k: first[k] for k in ("expiry", "strike", "occ")}
+                item["contract"] = {
+                    k: first[k] for k in ("expiry", "strike", "occ", "ask")
+                }
                 key += "|" + first["occ"]
             else:
                 key += (
@@ -180,6 +205,15 @@ class Desk:
                 code = (
                     "unavailable" if not p else op.entry(p, recent and recent["price"])
                 )
+                if (
+                    s in study.FUNDS
+                    and c["day"] >= study.START
+                    and p
+                    and due
+                    and p.get("loaded")
+                    and datetime.fromisoformat(p["loaded"]) > due
+                ):
+                    code = "pending"
                 if c["phase"] == "open" and due and not recent:
                     code = "pending" if fresh else "missing"
                 if c["phase"] == "settling":
@@ -202,6 +236,7 @@ class Desk:
                     else saved.get("alert") or condition
                 )
                 if events is not None:
+                    study.record_bar(self.db, c, s, p, recent, now)
                     if reason and reason != saved.get("alert"):
                         saved["alert"] = reason
                         self.put("preferences", pref)
@@ -241,6 +276,20 @@ class Desk:
                         chain=report,
                     )
                 )
+            if events is not None:
+                for plan, initial, end in study.finish(self.db, c, now, self.prices):
+                    symbol = plan["symbol"]
+                    if symbol not in pref["muted"]:
+                        self.emit(
+                            events,
+                            now,
+                            c,
+                            symbol,
+                            plan["side"],
+                            "study",
+                            end["bar"] or {"at": end["at"], "price": None},
+                            report=(initial, end["reason"]),
+                        )
             inbox = [
                 dict(**json.loads(body), id=i)
                 for i, body in self.db.execute(
@@ -293,6 +342,12 @@ class Desk:
                     ),
                 )
         due = c["due"]
+        if due:
+            with self.lock:
+                for s, body in self.db.execute(
+                    "SELECT symbol,bar FROM option_bar WHERE at=?", (due.isoformat(),)
+                ):
+                    self.prices[s] = json.loads(body)
         if due and due <= now < due + op.FRESH:
             pending = [
                 s
@@ -315,13 +370,36 @@ class Desk:
                 if not desktop(event):
                     print("Desktop notification unavailable", flush=True)
 
+    def exit_step(self, clock=lambda: datetime.now(op.UTC), lookup=study.read_exit):
+        with self.lock:
+            jobs = study.pending(self.db, clock())
+        self.exit_attempt = {k: v for k, v in self.exit_attempt.items() if k in jobs}
+        for key, refs in jobs.items():
+            symbol, expiry, at = key
+            now = clock()
+            if now >= datetime.fromisoformat(at) + timedelta(
+                seconds=150
+            ) or now < self.exit_attempt.get(key, now):
+                continue
+            self.exit_attempt[key] = now + timedelta(seconds=18)
+            quotes = lookup(symbol, expiry, refs, refs[0]["bar"], clock=clock)
+            with self.lock, self.db:
+                study.save_exit(self.db, refs, quotes, clock())
+
     def chain_step(self, clock=lambda: datetime.now(op.UTC), scan=chain.scan):
         # A slow options response must never delay the independent five-minute bar reader.
         board = self.snapshot(clock())
         for row in board["funds"]:
             s, p, bar = row["symbol"], row["plan"], row["bar"]
             pref = board["preferences"]
-            if not p or not p["side"] or s in pref["watches"] or s in pref["muted"]:
+            if not p or not p["side"]:
+                continue
+            independent = (
+                s in study.FUNDS
+                and board["day"] >= study.START
+                and board["phase"] == "open"
+            )
+            if not independent and (s in pref["watches"] or s in pref["muted"]):
                 continue
             now = clock()
             c = op.timing(now)
@@ -339,6 +417,11 @@ class Desk:
             elif c["phase"] != "upcoming":
                 continue
             prev = row["chain"]
+            if independent and not prev:
+                with self.lock:
+                    hidden = self.chains.get(s)
+                    if chain.usable(hidden, now, c, p["side"], bar):
+                        prev = hidden
             if prev:
                 ok = prev["reason"] in (None, "filtered", "noExpiry")
                 if ok and not active:
@@ -356,10 +439,20 @@ class Desk:
                 and any(op.entry(p, v["price"]) != "review" for v in report["spots"])
             ):
                 report.update(rows=[], eligible=0, reason="moved")
-            with self.lock:
+            raw = report.pop("_chain", [])
+            with self.lock, self.db:
                 at = clock()
+                study.capture(self.db, c, s, p, bar, report, raw, at)
                 if chain.usable(report, at, op.timing(at), p["side"], bar):
                     self.chains[s] = report
+
+    def exit_loop(self):
+        while True:
+            try:
+                self.exit_step()
+            except Exception as exc:
+                print("Exit review", type(exc).__name__, flush=True)
+            threading.Event().wait(5)
 
     def chain_loop(self):
         while True:
@@ -411,9 +504,19 @@ def handler(desk, dist):
                 path != "/" and not self.local()
             ):
                 return self.send(403, b"{}")
+            if path.startswith("/api/options/evidence/"):
+                key = path.rsplit("/", 1)[-1]
+                if not key.isdigit() or len(key) > 12:
+                    return self.send(404, b"{}")
+                with desk.lock:
+                    body = study.archive(desk.db, int(key))
+                return self.send(200, body) if body else self.send(404, b"{}")
             if path == "/api/options":
                 try:
-                    data = desk.snapshot(datetime.now(op.UTC))
+                    with desk.lock:
+                        now = datetime.now(op.UTC)
+                        data = desk.snapshot(now)
+                        data["forward"] = study.board(desk.db, now)
                     return self.send(200, json.dumps(data, allow_nan=False).encode())
                 except Exception:
                     return self.send(503, b"{}")
@@ -477,4 +580,5 @@ if __name__ == "__main__":
     ) as server:
         threading.Thread(target=desk.loop, daemon=True).start()
         threading.Thread(target=desk.chain_loop, daemon=True).start()
+        threading.Thread(target=desk.exit_loop, daemon=True).start()
         server.serve_forever()

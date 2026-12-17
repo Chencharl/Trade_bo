@@ -19,6 +19,7 @@ import {
 import { PriceChart, Mini } from './PriceChart'
 import ChainPanel from './ChainPanel'
 import './options.css'
+import { PlanRows, ForwardStudy } from './ForwardStudy'
 
 type Update = (body: object) => Promise<boolean>
 const endpoint = '/api/options'
@@ -85,7 +86,9 @@ function Notifications({
         <h2>
           <Bell size={17} /> 提醒中心
         </h2>
-        <p>标的触发后重筛合约。同一候选每天提醒一次。历史提醒请以当前页面复核，退出提醒优先。</p>
+        <p>
+          标的触发后重筛合约。同一候选每天提醒一次。三只前向标的自动复核退出。历史提醒请以当前页面复核，退出提醒优先。
+        </p>
       </div>
       <div className="op-btns">
         <button aria-pressed={enabled} onClick={toggle}>
@@ -172,6 +175,8 @@ function Contract({
     })
     showAlert(false)
     say('')
+    const parent = form.current?.closest('details')
+    if (parent) parent.open = true
     form.current?.scrollIntoView({ block: 'center' })
     form.current?.querySelector<HTMLInputElement>('input[name=bid]')?.focus({ preventScroll: true })
   })
@@ -405,6 +410,7 @@ function Detail({ row: r, b, update }: { row: Row; b: Board; update: Update }) {
             <p className="op-warn">{status[r.status]} · 暂停价格判断</p>
           )}
           <ChainPanel row={r} b={b} copy={(v) => load.current?.(v)} />
+          <ForwardStudy key={r.symbol} b={b} symbol={r.symbol} />
           <PriceChart plan={p} watch={w} />
           <div className="op-facts">
             <span>50 日日线</span>
@@ -430,15 +436,24 @@ function Detail({ row: r, b, update }: { row: Row; b: Board; update: Update }) {
               <p className="op-explain">
                 以上均为 ETF 价格。若持有 {title(side)}，5 分钟收价
                 {side === 'call' ? '跌至失效位或升至目标位' : '升至失效位或跌至目标位'}
-                时复核卖出平仓。需单独保存退出提醒。
+                时复核卖出平仓。
+                {b.forward?.symbols.includes(r.symbol)
+                  ? '前向样本自动跟踪。'
+                  : '需单独保存退出提醒。'}
               </p>
             </>
           )}
         </>
       ) : (
-        <p className="op-warn">没有连续 50 个交易日的有效数据，暂停开仓判断。</p>
+        <>
+          <p className="op-warn">没有连续 50 个交易日的有效数据，暂停开仓判断。</p>
+          <ForwardStudy key={r.symbol} b={b} symbol={r.symbol} />
+        </>
       )}
-      <Contract load={load} key={r.symbol + b.day} r={r} b={b} update={update} />
+      <details className="op-optional" key={r.symbol + b.day}>
+        <summary>可选 · 手动核价与自定义退出提醒</summary>
+        <Contract load={load} r={r} b={b} update={update} />
+      </details>
     </article>
   )
 }
@@ -515,7 +530,7 @@ export default function OptionsPage() {
   }
   function choose(s: string) {
     select(s)
-    document.getElementById('op-detail')?.scrollIntoView({ block: 'nearest' })
+    document.getElementById('op-detail')?.scrollIntoView({ block: 'start' })
   }
   const b = board,
     r = b?.funds.find((f) => f.symbol === selected)
@@ -591,6 +606,7 @@ export default function OptionsPage() {
                 <button onClick={() => announce(undefined)}>关闭</button>
               </div>
             )}
+            <PlanRows b={b} selected={r.symbol} choose={choose} />
             <div className="op-layout">
               <aside>
                 <div className="op-aside-title">
@@ -668,6 +684,10 @@ export default function OptionsPage() {
                 Delta 表示标的涨 1 美元时期权每股价格的近似变化。筛选绝对值 0.40–0.65，优先
                 0.45–0.55，同档先看价差，再看每日时间损耗占中价的比例，上限 3%。Delta 和 Theta 以
                 Yahoo 的 IV、零利率和零分红的欧式模型估算，未计提前行权，可能与券商不同。
+              </p>
+              <p>
+                前向验证独立记录 XLE、XLF 和 IWM
+                的每根符合条件的五分钟线。同一根线的同一候选只跟踪一次。静音只关闭提醒。归因按六种顺序重估标的、剩余时间和波动率，再取平均。两端各计半个价差。交易费和真实成交结果未知。
               </p>
               <p>
                 5 分钟线在结束后 90

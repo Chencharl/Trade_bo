@@ -110,7 +110,8 @@ export default function ChainPanel({
             <b>若持有，复核卖出平仓</b>　{row.symbol} 五分钟收价 {put ? '≥' : '≤'} ${fmt(l.stop)}{' '}
             失效，{put ? '≤' : '≥'} ${fmt(l.target)} 达标。最晚{' '}
             {b.reviewAt ? et(b.reviewAt).slice(0, -3) + ' ET' : b.horizon[4] + ' 收盘前 30 分钟'}{' '}
-            或距到期 14 天，以较早者为准。需另存退出提醒。
+            或距到期 14 天，以较早者为准。
+            {b.forward?.symbols.includes(row.symbol) ? '触发选中后自动复核。' : '需另存退出提醒。'}
           </p>
         </>
       ) : (

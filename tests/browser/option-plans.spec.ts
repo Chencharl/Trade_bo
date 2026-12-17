@@ -75,6 +75,7 @@ test('plan screen keeps contract inputs private, shows alerts and never creates 
   const chart = page.getByRole('img', { name: /50 个交易日/ })
   await chart.press('ArrowLeft')
   await expect(page.locator('.op-ohlc')).toContainText('12-16')
+  await page.locator('.op-optional summary').click()
   for (const [k, v] of Object.entries({
     到期日: '2027-01-29',
     行权价: '100',
@@ -181,8 +182,10 @@ test('the chain distinguishes previews, new triggers, wide markets and data gaps
   await panel.locator('summary').press('Enter')
   await expect(panel.locator('.op-chain-line')).toContainText('最近成交 12-17 15:58:00 ET')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await page.locator('.op-optional summary').click()
   await page.getByLabel('买价 Bid').fill('1')
   await page.getByLabel('卖价 Ask').fill('2')
+  await page.locator('.op-optional summary').click()
   await panel.getByRole('button').press('Enter')
   await expect(page.getByLabel('到期日')).toHaveValue(contract.expiry)
   await expect(page.getByLabel('行权价')).toHaveValue('100.00')
@@ -237,5 +240,95 @@ test('the chain distinguishes previews, new triggers, wide markets and data gaps
   await refresh()
   await expect(panel).toContainText('行情延迟')
   await expect(panel).not.toContainText('Put')
+  expect(writes).toBe(0)
+})
+
+test('forward review shows frozen exits, unresolved quotes and price drivers without user input', async ({
+  page,
+}) => {
+  const b = example()
+  b.preferences.desktop = true
+  const bar = { price: 99, at: '2026-12-18T14:35:00Z', received: '2026-12-18T14:35:10Z' }
+  const a = {
+    occ: 'IWM270129P00099000',
+    expiry: '2027-01-29',
+    strike: 99,
+    dte: 42,
+    delta: -0.48,
+    theta: -0.03,
+    iv: 0.2,
+    ivMedian: 0.21,
+    decay: 0.012,
+    spread: 0.02,
+    volume: 15,
+    oi: 250,
+    spot: 99,
+    spotAt: bar.at,
+    issues: [],
+    lastTrade: bar.at,
+    bid: 2.45,
+    ask: 2.55,
+    readAt: bar.received,
+  }
+  const end = { price: 95, at: '2026-12-18T14:40:00Z', received: '2026-12-18T14:40:10Z' }
+  const x = {
+    id: 1,
+    side: 'put' as const,
+    symbol: 'IWM',
+    snapshot: 42,
+    bar,
+    day: b.day,
+    deadline: '2026-12-24T17:30:00Z',
+    levels: b.funds[0].plan!.levels.put,
+    initial: a,
+    ending: { reason: 'target', bar: end, seenAt: end.received, at: end.at, gaps: 0, expected: 1 },
+    final: { ...a, spotAt: end.at, spot: 95, bid: 4.45, ask: 4.55, iv: 0.18, readAt: end.received },
+    reason: null,
+    parts: {
+      direction: 242,
+      time: -1,
+      iv: -36,
+      residual: -5,
+      spread: -10,
+      mid: 200,
+      quoteChange: 190,
+    },
+    change: -4.04,
+  }
+  b.forward = {
+    start: b.day,
+    version: 'etf-option-forward-1',
+    symbols: ['IWM'],
+    coverage: { day: b.day, seen: { IWM: 2 }, due: 2 },
+    signals: [x],
+  }
+  let writes = 0
+  await page.route('**/api/options', (r) => {
+    if (r.request().method() !== 'GET') writes++
+    return r.fulfill({ json: { ...b, now: new Date().toISOString() } })
+  })
+  await page.setViewportSize({ width: 320, height: 850 })
+  await page.goto('/#lab-options')
+  await expect(page.locator('.op-plans')).toContainText('Mac 提醒已开')
+  await expect(page.locator('.op-ended')).toContainText('参考买价 $4.45')
+  await expect(page.locator('.op-study')).toContainText('标的方向符合 1 / 1 次')
+  await expect(page.locator('.op-study')).toContainText('退出买价高于触发卖价 1 / 1 份')
+  await expect(page.locator('.op-impact')).toContainText('−$36.00')
+  await expect(page.locator('.op-impact-total')).toContainText('+$190.00')
+  await expect(page.getByLabel('买价 Bid')).not.toBeVisible()
+  await expect(page.locator('.op-receipt a')).toHaveAttribute('href', '/api/options/evidence/42')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  b.forward.signals = [
+    {
+      ...x,
+      final: null,
+      parts: null,
+      ending: { ...x.ending, gaps: 1, at: '2020-01-02T16:00:00Z' },
+    },
+  ]
+  await page.getByRole('button', { name: '刷新计划' }).click()
+  await expect(page.locator('.op-receipt')).toContainText('影响金额未知')
+  await expect(page.locator('.op-study')).toContainText('0 完整')
+  await expect(page.locator('.op-impact')).toHaveCount(0)
   expect(writes).toBe(0)
 })

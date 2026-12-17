@@ -15,6 +15,7 @@ SYMBOLS = ("SPY", "VTI", "QQQ", "IWM", "SMH", "XLF", "XLV", "XLE", "TLT", "GLD")
 FIVE = timedelta(minutes=5)
 FRESH = timedelta(seconds=90)
 CODES = (
+    "study",
     "chain",
     "review",
     "chase",
@@ -276,9 +277,13 @@ def exit_review(w, clock, now, quote):
         or datetime.fromisoformat(quote["at"]) < datetime.fromisoformat(w["created"])
     ):
         return None
-    d = 1 if w["side"] == "call" else -1
-    if d * (quote["price"] - w["stop"]) <= 0:
+    return exit_level(w["side"], w, quote["price"])
+
+
+def exit_level(side, levels, price):
+    d = 1 if side == "call" else -1
+    if d * (price - levels["stop"]) <= 0:
         return "stop"
-    if d * (quote["price"] - w["target"]) >= 0:
+    if d * (price - levels["target"]) >= 0:
         return "target"
     return None

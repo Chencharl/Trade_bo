@@ -53,3 +53,5 @@ A feature must name the goal it serves, its priority, and observable acceptance 
 ## Decision record · December 17, 2026
 
 The owner requested a private [ETF option planning page](STRATEGY_OPTION_PLANS.md) for directional long calls and puts, with entry and sell-to-close alerts. It runs alongside the research platform. The owner chose plans and alerts only. There is no options execution, simulated account or broker connection. The five-session ETF audit, model, release gates and research priorities remain unchanged.
+
+The private option study starts December 18, 2026. It serves priorities 1 and 3 by preserving the original chain, testing direction even when the screen rejects every contract, and reconciling same-contract quote changes. Acceptance requires separate denominators for complete ETF paths and paired option quotes. The independent five-session audit and existing signal rules remain in place.

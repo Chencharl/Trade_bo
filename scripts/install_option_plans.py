@@ -47,7 +47,12 @@ def install():
     package = BASE / "app"
     scripts = package / "scripts"
     scripts.mkdir(parents=True, exist_ok=True)
-    for name in ("option_plans.py", "option_server.py", "option_chain.py"):
+    for name in (
+        "option_plans.py",
+        "option_server.py",
+        "option_chain.py",
+        "option_forward.py",
+    ):
         shutil.copyfile(ROOT / "scripts" / name, scripts / name)
     shutil.copytree(ROOT / "dist", package / "dist", dirs_exist_ok=True)
     subprocess.run(

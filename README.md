@@ -16,7 +16,7 @@ Three simulated accounts start with $10,000 each. One follows the frozen model, 
 
 The VTI test uses the same frozen rules on VTI prices. Click a sale or buyback on the equity and drawdown charts to see the declines avoided, gains missed and net dollar difference against holding that ETF. Open its dated receipt to inspect the simulated fill. The weekly table shows which days contributed most to the gap and how much came from the ETF move, position and trading costs. [How the comparison works](docs/STRATEGY_ETF_FORWARD.md#daily-and-weekly-reviews)
 
-[Private ETF options watch](docs/STRATEGY_OPTION_PLANS.md) · Compare strikes and expiries when an ETF breaks its price range. Check spread, time decay and exit levels on your own computer. Plans and alerts only.
+[Private ETF options watch](docs/STRATEGY_OPTION_PLANS.md) · Track XLE, XLF and IWM signals on your Mac. See whether the ETF moved as expected and how time, volatility and the spread affected the option quote. Plans and alerts only.
 
 ## What happened with SPY?
 

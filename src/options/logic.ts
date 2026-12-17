@@ -62,7 +62,7 @@ export type Watch = {
   created: string
 }
 export type Notice = {
-  contract?: Pick<OptionRow, 'occ' | 'strike' | 'expiry'>
+  contract?: Pick<OptionRow, 'occ' | 'strike' | 'expiry'> & { ask?: number }
   reason?: string | null
   day: string
   id: number
@@ -73,7 +73,50 @@ export type Notice = {
   time: string
   at: string | null
 }
+export type Breakdown = {
+  direction: number
+  time: number
+  iv: number
+  spread: number
+  residual: number
+  mid: number
+  quoteChange: number
+}
+export type Observation = {
+  id: number | null
+  snapshot: number | null
+  side: Side
+  bar: NonNullable<Row['bar']>
+  symbol: string
+  day: string
+  levels: Levels
+  deadline: string
+  ending: {
+    at: string
+    seenAt: string
+    bar: Row['bar']
+    reason: string
+    gaps: number
+    expected: number
+  } | null
+  initial: (OptionRow & { readAt: string }) | null
+  final:
+    | (Pick<OptionRow, 'occ' | 'bid' | 'ask' | 'iv' | 'spot' | 'spotAt' | 'lastTrade'> & {
+        readAt: string
+      })
+    | null
+  reason: string | null
+  change: number | null
+  parts: Breakdown | null
+}
 export type Board = {
+  forward?: {
+    version: string
+    symbols: string[]
+    start: string
+    signals: Observation[]
+    coverage: { day: string; due: number; seen: Record<string, number> } | null
+  }
   version: string
   day: string
   asOf: string
@@ -104,6 +147,7 @@ export const names: Record<string, string> = {
   GLD: '黄金',
 }
 export const status: Record<string, string> = {
+  study: '前向退出复核',
   chain: '期权筛选',
   watch: '等突破',
   waiting: '待开盘',
@@ -141,9 +185,21 @@ export function noticeText(e: Notice) {
     e.symbol,
     e.side ? title(e.side) : '',
     status[e.code],
+    e.code === 'study' && e.contract
+      ? e.contract.expiry +
+        ' $' +
+        fmt(e.contract.strike) +
+        ' · ' +
+        status[e.reason ?? ''] +
+        '，若持有请核对平仓'
+      : '',
     e.code === 'chain'
       ? e.contract
-        ? e.contract.expiry + ' $' + fmt(e.contract.strike) + ' · 请核对券商报价'
+        ? e.contract.expiry +
+          ' $' +
+          fmt(e.contract.strike) +
+          (e.contract.ask ? ' · 参考卖价 $' + fmt(e.contract.ask) : '') +
+          ' · 请核对券商报价'
         : e.reason === 'filtered' || e.reason === 'noExpiry'
           ? '无合格合约，跳过'
           : '资料不足，跳过'

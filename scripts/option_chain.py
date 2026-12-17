@@ -43,13 +43,13 @@ def count(v):
     return int(n) if n is not None and n >= 0 and n.is_integer() else None
 
 
-def parse(raw, symbol, side, expiry, spot, origin, received, active):
+def parse(raw, symbol, side, expiry, spot, origin, received, active, *, near=True):
     k = number(raw.get("strike"))
     if (
         not k
         or not 0 < k < 100000
         or round(k, 2) != k
-        or abs(k / spot - 1) > 0.05000000001
+        or (near and abs(k / spot - 1) > 0.05000000001)
     ):
         return None
     occ = f"{symbol}{expiry:%y%m%d}{side[0].upper()}{round(k * 1000):08d}"
@@ -163,6 +163,32 @@ def ticker(symbol):
     return yf.Ticker(symbol)
 
 
+def archive_row(raw):
+    # Only market fields, never headers, cookies, raw response text or dataframe metadata.
+    row = {
+        k: number(raw.get(k))
+        for k in (
+            "strike",
+            "bid",
+            "ask",
+            "lastPrice",
+            "impliedVolatility",
+            "volume",
+            "openInterest",
+        )
+    }
+    for k in ("contractSymbol", "currency", "contractSize"):
+        val = raw.get(k)
+        row[k] = (
+            val if isinstance(val, str) and len(val) <= 40 and val.isalnum() else None
+        )
+    trade = raw.get("lastTradeDate")
+    row["lastTradeDate"] = (
+        trade.isoformat() if isinstance(trade, datetime) and trade.tzinfo else None
+    )
+    return row
+
+
 def scan(
     symbol,
     side,
@@ -194,6 +220,8 @@ def scan(
         "rows": [],
         "reason": None,
     }
+    if active:
+        result["_chain"] = []
 
     def finish(reason, rows=None):
         result["reason"] = reason
@@ -271,6 +299,17 @@ def scan(
                     return finish("stale")
             table = chain.puts if side == "put" else chain.calls
             records = table.to_dict("records")
+            if active:
+                # Retain the full, unscreened strike list for the direction under study.
+                result["_chain"].append(
+                    {
+                        "expiry": expiry.isoformat(),
+                        "readAt": received.isoformat(),
+                        "spot": spot,
+                        "spotAt": origin.isoformat(),
+                        "rows": [archive_row(r) for r in records],
+                    }
+                )
             prefix = f"{symbol}{expiry:%y%m%d}{side[0].upper()}"
             if not any(
                 str(r.get("contractSymbol")).startswith(prefix) for r in records
