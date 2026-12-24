@@ -1,13 +1,13 @@
 {
   "version": "etf-signal-evidence-1",
   "symbol": "SPY",
-  "close": "2026-12-23",
-  "recordedAt": "2026-12-24T01:40:11+00:00",
-  "nextOpenAt": "2026-12-24T14:30:00+00:00",
-  "dailyReview": "2026-12-24T18:00:00+00:00",
+  "close": "2026-12-24",
+  "recordedAt": "2026-12-24T18:24:04+00:00",
+  "nextOpenAt": "2026-12-28T14:30:00+00:00",
+  "dailyReview": "2026-12-28T21:00:00+00:00",
   "monthlyReview": "2026-12-31T21:00:00+00:00",
   "signal": {
-    "probability": 0.5530953459102806,
+    "probability": 0.534189770950789,
     "targets": {
       "model": 1,
       "trend": 1,
@@ -20,7 +20,7 @@
     "aboveMean": 0.003721406134793215,
     "branch": "negative-return",
     "nextRule": "empty-band",
-    "floor": 0.03505817182132587,
-    "ceiling": -0.0014829590948798321
+    "floor": 0.02696208789404997,
+    "ceiling": -0.009293223277189289
   }
 }
