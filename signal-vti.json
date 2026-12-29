@@ -1,13 +1,13 @@
 {
   "version": "etf-signal-evidence-1",
   "symbol": "VTI",
-  "close": "2026-12-28",
-  "recordedAt": "2026-12-28T21:25:34+00:00",
-  "nextOpenAt": "2026-12-29T14:30:00+00:00",
-  "dailyReview": "2026-12-29T21:00:00+00:00",
+  "close": "2026-12-29",
+  "recordedAt": "2026-12-29T21:24:51+00:00",
+  "nextOpenAt": "2026-12-30T14:30:00+00:00",
+  "dailyReview": "2026-12-30T21:00:00+00:00",
   "monthlyReview": "2026-12-31T21:00:00+00:00",
   "signal": {
-    "probability": 0.6400385228431363,
+    "probability": 0.6292889234416261,
     "targets": {
       "model": 1,
       "trend": 1,
@@ -20,7 +20,7 @@
     "aboveMean": 0.003501786130104545,
     "branch": "negative-return",
     "nextRule": "empty-band",
-    "floor": 0.024950527039614423,
-    "ceiling": -0.0072539706003244
+    "floor": 0.02842574099511097,
+    "ceiling": -0.0038879497392022566
   }
 }
